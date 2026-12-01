@@ -141,7 +141,6 @@ module "aks" {
       upgrade_settings = {
         max_surge = "1"
       }
-      os_disk_type    = "Standard_LRS"
       os_disk_size_gb = 30
     }
   }

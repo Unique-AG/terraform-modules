@@ -6,6 +6,16 @@ locals {
     time_format_regex  = "^([01]?[0-9]|2[0-3]):[0-5][0-9]$"
     utc_offset_regex   = "^[+-]([01]?[0-9]|2[0-3]):[0-5][0-9]$"
   }
+
+  # Pools whose LocalDNS profile the module sets through the Azure API, keyed by pool name.
+  local_dns_pools = merge(
+    var.default_node_pool.local_dns_mode != null ? { default = var.default_node_pool.local_dns_mode } : {},
+    { for k, v in var.node_pool_settings : k => v.local_dns_mode if v.local_dns_mode != null },
+    { for k, v in var.spot_node_pool_settings : k => v.local_dns_mode if v.local_dns_mode != null },
+    { for k, v in var.kata_node_pool_settings : k => v.local_dns_mode if v.local_dns_mode != null },
+  )
+
+  advanced_networking_security = try(var.network_profile.advanced_networking_security, null)
 }
 
 resource "azurerm_kubernetes_cluster" "cluster" {
@@ -27,6 +37,7 @@ resource "azurerm_kubernetes_cluster" "cluster" {
   private_dns_zone_id                 = var.private_dns_zone_id
   automatic_upgrade_channel           = var.automatic_upgrade_channel
   node_os_upgrade_channel             = var.node_os_upgrade_channel
+  disk_encryption_set_id              = var.disk_encryption_set_id
 
   dynamic "upgrade_override" {
     for_each = var.upgrade_override != null ? [1] : []
@@ -165,8 +176,11 @@ resource "azurerm_kubernetes_cluster" "cluster" {
     min_count                    = var.node_autoscaling.mode == "cluster-autoscaler" ? var.default_node_pool.min_count : null
     max_count                    = var.node_autoscaling.mode == "cluster-autoscaler" ? var.default_node_pool.max_count : null
     node_count                   = var.node_autoscaling.mode == "cluster-autoscaler" ? null : var.default_node_pool.node_count
+    max_pods                     = var.default_node_pool.max_pods
     os_disk_size_gb              = var.default_node_pool.os_disk_size_gb
+    os_disk_type                 = var.default_node_pool.os_disk_type
     os_sku                       = var.default_node_pool.os_sku
+    host_encryption_enabled      = var.default_node_pool.host_encryption_enabled
     type                         = "VirtualMachineScaleSets"
     vnet_subnet_id               = var.default_subnet_nodes_id
     pod_subnet_id                = var.segregated_node_and_pod_subnets_enabled ? coalesce(var.default_subnet_pods_id, var.default_subnet_nodes_id) : null
@@ -184,6 +198,15 @@ resource "azurerm_kubernetes_cluster" "cluster" {
   identity {
     type         = var.control_plane_identity.type
     identity_ids = var.control_plane_identity.type == "UserAssigned" ? var.control_plane_identity.identity_ids : null
+  }
+
+  dynamic "kubelet_identity" {
+    for_each = var.kubelet_identity != null ? [var.kubelet_identity] : []
+    content {
+      client_id                 = kubelet_identity.value.client_id
+      object_id                 = kubelet_identity.value.object_id
+      user_assigned_identity_id = kubelet_identity.value.user_assigned_identity_id
+    }
   }
 
   dynamic "oms_agent" {
@@ -234,6 +257,7 @@ resource "azurerm_kubernetes_cluster_node_pool" "node_pool" {
   kubernetes_cluster_id = azurerm_kubernetes_cluster.cluster.id
 
   auto_scaling_enabled        = each.value.auto_scaling_enabled
+  host_encryption_enabled     = each.value.host_encryption_enabled
   max_count                   = each.value.max_count
   max_pods                    = try(each.value.max_pods, null)
   min_count                   = each.value.min_count
@@ -243,6 +267,7 @@ resource "azurerm_kubernetes_cluster_node_pool" "node_pool" {
   node_labels                 = each.value.node_labels
   node_taints                 = each.value.node_taints
   os_disk_size_gb             = each.value.os_disk_size_gb
+  os_disk_type                = each.value.os_disk_type
   os_sku                      = each.value.os_sku
   os_type                     = each.value.os_type
   pod_subnet_id               = var.segregated_node_and_pod_subnets_enabled ? coalesce(each.value.subnet_pods_id, each.value.subnet_nodes_id, var.default_subnet_pods_id, var.default_subnet_nodes_id) : null
@@ -265,6 +290,7 @@ resource "azurerm_kubernetes_cluster_node_pool" "spot_node_pool" {
   kubernetes_cluster_id = azurerm_kubernetes_cluster.cluster.id
 
   auto_scaling_enabled        = each.value.auto_scaling_enabled
+  host_encryption_enabled     = each.value.host_encryption_enabled
   eviction_policy             = each.value.eviction_policy
   max_count                   = each.value.max_count
   max_pods                    = try(each.value.max_pods, null)
@@ -274,6 +300,7 @@ resource "azurerm_kubernetes_cluster_node_pool" "spot_node_pool" {
   node_labels                 = merge(each.value.node_labels, { "kubernetes.azure.com/scalesetpriority" = "spot" })
   node_taints                 = distinct(concat(["kubernetes.azure.com/scalesetpriority=spot:NoSchedule"], each.value.node_taints))
   os_disk_size_gb             = each.value.os_disk_size_gb
+  os_disk_type                = each.value.os_disk_type
   os_sku                      = each.value.os_sku
   os_type                     = each.value.os_type
   pod_subnet_id               = var.segregated_node_and_pod_subnets_enabled ? coalesce(each.value.subnet_pods_id, each.value.subnet_nodes_id, var.default_subnet_pods_id, var.default_subnet_nodes_id) : null
@@ -298,6 +325,7 @@ resource "azurerm_kubernetes_cluster_node_pool" "kata_node_pool" {
   kubernetes_cluster_id = azurerm_kubernetes_cluster.cluster.id
 
   auto_scaling_enabled        = each.value.auto_scaling_enabled
+  host_encryption_enabled     = each.value.host_encryption_enabled
   max_count                   = each.value.max_count
   max_pods                    = try(each.value.max_pods, null)
   min_count                   = each.value.min_count
@@ -307,6 +335,7 @@ resource "azurerm_kubernetes_cluster_node_pool" "kata_node_pool" {
   node_labels                 = merge(each.value.node_labels, { "workload-runtime" = "kata" })
   node_taints                 = distinct(concat(["workload-runtime=kata:NoSchedule"], each.value.node_taints))
   os_disk_size_gb             = each.value.os_disk_size_gb
+  os_disk_type                = each.value.os_disk_type
   os_sku                      = each.value.os_sku
   os_type                     = each.value.os_type
   pod_subnet_id               = var.segregated_node_and_pod_subnets_enabled ? coalesce(each.value.subnet_pods_id, each.value.subnet_nodes_id, var.default_subnet_pods_id, var.default_subnet_nodes_id) : null
@@ -323,4 +352,62 @@ resource "azurerm_kubernetes_cluster_node_pool" "kata_node_pool" {
     node_soak_duration_in_minutes = each.value.upgrade_settings.node_soak_duration_in_minutes
     undrainable_node_behavior     = each.value.upgrade_settings.undrainable_node_behavior
   }
+}
+
+# azurerm has no field for the LocalDNS profile of a node pool, so the module writes it through
+# the Azure API once the pool exists. The update reads the pool and sends it back with the new
+# profile; destroying this resource leaves the profile in Azure as it is.
+resource "azapi_update_resource" "node_pool_local_dns" {
+  for_each    = local.local_dns_pools
+  type        = "Microsoft.ContainerService/managedClusters/agentPools@2026-01-01"
+  resource_id = "${azurerm_kubernetes_cluster.cluster.id}/agentPools/${each.key}"
+
+  body = {
+    properties = {
+      localDNSProfile = {
+        mode = each.value
+      }
+    }
+  }
+
+  # AKS runs one operation per cluster at a time, so wait for the pools before changing them.
+  depends_on = [
+    azurerm_kubernetes_cluster_node_pool.node_pool,
+    azurerm_kubernetes_cluster_node_pool.spot_node_pool,
+    azurerm_kubernetes_cluster_node_pool.kata_node_pool,
+  ]
+}
+
+# azurerm sets only the observability and security switches of Advanced Container Networking
+# Services. The policy level and WireGuard transit encryption go through the Azure API. The
+# update reads the cluster and sends it back with these fields; destroying this resource leaves
+# them in Azure as they are.
+resource "azapi_update_resource" "advanced_networking_security" {
+  count       = local.advanced_networking_security != null ? 1 : 0
+  type        = "Microsoft.ContainerService/managedClusters@2026-01-01"
+  resource_id = azurerm_kubernetes_cluster.cluster.id
+
+  body = {
+    properties = {
+      networkProfile = {
+        advancedNetworking = {
+          enabled = true
+          security = {
+            enabled                 = true
+            advancedNetworkPolicies = local.advanced_networking_security.advanced_network_policies
+            transitEncryption = {
+              type = local.advanced_networking_security.transit_encryption_enabled ? "WireGuard" : "None"
+            }
+          }
+        }
+      }
+    }
+  }
+
+  depends_on = [
+    azurerm_kubernetes_cluster_node_pool.node_pool,
+    azurerm_kubernetes_cluster_node_pool.spot_node_pool,
+    azurerm_kubernetes_cluster_node_pool.kata_node_pool,
+    azapi_update_resource.node_pool_local_dns,
+  ]
 }

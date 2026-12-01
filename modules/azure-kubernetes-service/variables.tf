@@ -125,14 +125,34 @@ variable "node_rg_name" {
 }
 
 variable "default_node_pool" {
-  description = "Default system node pool configuration."
+  description = <<-EOT
+    Default system node pool configuration.
+
+    The following settings are fixed when the pool is created; changing them later rebuilds the
+    pool through temporary_name_for_rotation. Leave them null to keep the provider and Azure
+    defaults.
+      - max_pods: maximum pods per node (30 to 250 for a system pool).
+      - os_disk_type: "Managed" (Azure default) or "Ephemeral". An ephemeral OS disk needs a VM
+        size whose cache, temporary or NVMe disk holds os_disk_size_gb.
+      - host_encryption_enabled: encryption at host. The subscription must have the feature
+        Microsoft.Compute/EncryptionAtHost registered.
+
+    local_dns_mode sets the AKS LocalDNS profile of the pool ("Preferred", "Required" or
+    "Disabled") through the Azure API, because azurerm has no field for it. AKS applies it after
+    the pool exists; when it differs from the pool's current mode, AKS reimages the nodes. Leave it
+    null to keep the AKS default. Removing it later does not revert the mode in Azure.
+  EOT
   type = object({
     vm_size                     = optional(string, "Standard_D2s_v5")
     node_count                  = optional(number)
     min_count                   = optional(number)
     max_count                   = optional(number)
+    max_pods                    = optional(number)
     os_disk_size_gb             = optional(number, 100)
+    os_disk_type                = optional(string)
     os_sku                      = optional(string)
+    host_encryption_enabled     = optional(bool)
+    local_dns_mode              = optional(string)
     zones                       = optional(list(string), ["1", "3"])
     temporary_name_for_rotation = optional(string, "defaultrepl")
   })
@@ -169,6 +189,21 @@ variable "default_node_pool" {
   validation {
     condition     = var.default_node_pool.os_sku == null || contains(["AzureLinux", "AzureLinux3", "Ubuntu", "Ubuntu2204", "Ubuntu2404"], var.default_node_pool.os_sku)
     error_message = "default_node_pool.os_sku must be one of AzureLinux, AzureLinux3, Ubuntu, Ubuntu2204, or Ubuntu2404."
+  }
+
+  validation {
+    condition     = var.default_node_pool.max_pods == null || try(var.default_node_pool.max_pods >= 30 && var.default_node_pool.max_pods <= 250 && floor(var.default_node_pool.max_pods) == var.default_node_pool.max_pods, false)
+    error_message = "default_node_pool.max_pods must be a whole number from 30 to 250 when set (a system pool needs at least 30)."
+  }
+
+  validation {
+    condition     = var.default_node_pool.os_disk_type == null || contains(["Managed", "Ephemeral"], coalesce(var.default_node_pool.os_disk_type, "null"))
+    error_message = "default_node_pool.os_disk_type must be Managed, Ephemeral, or null."
+  }
+
+  validation {
+    condition     = var.default_node_pool.local_dns_mode == null || contains(["Preferred", "Required", "Disabled"], coalesce(var.default_node_pool.local_dns_mode, "null"))
+    error_message = "default_node_pool.local_dns_mode must be Preferred, Required, Disabled, or null."
   }
 
   validation {
@@ -356,7 +391,7 @@ variable "data_plane_logs" {
 }
 
 variable "node_pool_settings" {
-  description = "The settings for the node pools. Note that if you specify a subnet_pods_id for one of the node pools, you must specify it for all node pools. node_count is the fixed node count of a pool without auto scaling (for example next to node auto provisioning); leave it null to keep the provider default."
+  description = "The settings for the node pools. Note that if you specify a subnet_pods_id for one of the node pools, you must specify it for all node pools. node_count is the fixed node count of a pool without auto scaling (for example next to node auto provisioning); leave it null to keep the provider default. os_disk_type (Managed or Ephemeral), host_encryption_enabled and local_dns_mode (Preferred, Required or Disabled) work as described for default_node_pool; leave them null to keep the provider and Azure defaults."
   type = map(object({
     vm_size                     = string
     min_count                   = optional(number)
@@ -364,6 +399,9 @@ variable "node_pool_settings" {
     node_count                  = optional(number)
     max_pods                    = optional(number)
     os_disk_size_gb             = number
+    os_disk_type                = optional(string)
+    host_encryption_enabled     = optional(bool)
+    local_dns_mode              = optional(string)
     os_sku                      = optional(string, "AzureLinux")
     os_type                     = optional(string, "Linux")
     node_labels                 = map(string)
@@ -394,6 +432,22 @@ variable "node_pool_settings" {
       v.node_count == null || v.node_count >= 0
     ])
     error_message = "node_pool_settings.node_count must not be negative when set."
+  }
+
+  validation {
+    condition = alltrue([
+      for k, v in var.node_pool_settings :
+      v.os_disk_type == null || contains(["Managed", "Ephemeral"], coalesce(v.os_disk_type, "null"))
+    ])
+    error_message = "node_pool_settings.os_disk_type must be Managed, Ephemeral, or null on every node pool. Earlier module versions ignored this key, so remove a storage SKU such as Standard_LRS left over from older examples."
+  }
+
+  validation {
+    condition = alltrue([
+      for k, v in var.node_pool_settings :
+      v.local_dns_mode == null || contains(["Preferred", "Required", "Disabled"], coalesce(v.local_dns_mode, "null"))
+    ])
+    error_message = "node_pool_settings.local_dns_mode must be Preferred, Required, Disabled, or null on every node pool."
   }
   default = {}
 }
@@ -441,6 +495,9 @@ variable "spot_node_pool_settings" {
     Spot pools can only run in "User" mode (not "System") and should not host
     workloads that cannot tolerate interruptions (e.g. stateful services without
     checkpointing, single-replica controllers).
+
+    os_disk_type, host_encryption_enabled and local_dns_mode work as described for
+    default_node_pool; leave them null to keep the provider and Azure defaults.
   EOT
   type = map(object({
     vm_size                     = string
@@ -448,6 +505,9 @@ variable "spot_node_pool_settings" {
     max_count                   = optional(number)
     max_pods                    = optional(number)
     os_disk_size_gb             = number
+    os_disk_type                = optional(string)
+    host_encryption_enabled     = optional(bool)
+    local_dns_mode              = optional(string)
     os_sku                      = optional(string, "AzureLinux")
     os_type                     = optional(string, "Linux")
     node_labels                 = optional(map(string), {})
@@ -484,6 +544,22 @@ variable "spot_node_pool_settings" {
     ])
     error_message = "spot_node_pool_settings.upgrade_settings.undrainable_node_behavior must be \"Cordon\", \"Schedule\", or null on every spot node pool."
   }
+
+  validation {
+    condition = alltrue([
+      for k, v in var.spot_node_pool_settings :
+      v.os_disk_type == null || contains(["Managed", "Ephemeral"], coalesce(v.os_disk_type, "null"))
+    ])
+    error_message = "spot_node_pool_settings.os_disk_type must be Managed, Ephemeral, or null on every spot node pool. Earlier module versions ignored this key, so remove a storage SKU such as Standard_LRS left over from older examples."
+  }
+
+  validation {
+    condition = alltrue([
+      for k, v in var.spot_node_pool_settings :
+      v.local_dns_mode == null || contains(["Preferred", "Required", "Disabled"], coalesce(v.local_dns_mode, "null"))
+    ])
+    error_message = "spot_node_pool_settings.local_dns_mode must be Preferred, Required, Disabled, or null on every spot node pool."
+  }
 }
 
 variable "kata_node_pool_settings" {
@@ -514,6 +590,9 @@ variable "kata_node_pool_settings" {
             effect: NoSchedule
 
     Note: Kata node pools require VM sizes that support nested virtualization.
+
+    os_disk_type, host_encryption_enabled and local_dns_mode work as described for
+    default_node_pool; leave them null to keep the provider and Azure defaults.
   EOT
   type = map(object({
     vm_size                     = string
@@ -522,6 +601,9 @@ variable "kata_node_pool_settings" {
     node_count                  = optional(number)
     max_pods                    = optional(number)
     os_disk_size_gb             = number
+    os_disk_type                = optional(string)
+    host_encryption_enabled     = optional(bool)
+    local_dns_mode              = optional(string)
     os_sku                      = optional(string, "AzureLinux")
     os_type                     = optional(string, "Linux")
     node_labels                 = optional(map(string), {})
@@ -555,6 +637,22 @@ variable "kata_node_pool_settings" {
       v.node_count == null || v.node_count >= 0
     ])
     error_message = "kata_node_pool_settings.node_count must not be negative when set."
+  }
+
+  validation {
+    condition = alltrue([
+      for k, v in var.kata_node_pool_settings :
+      v.os_disk_type == null || contains(["Managed", "Ephemeral"], coalesce(v.os_disk_type, "null"))
+    ])
+    error_message = "kata_node_pool_settings.os_disk_type must be Managed, Ephemeral, or null on every kata node pool. Earlier module versions ignored this key, so remove a storage SKU such as Standard_LRS left over from older examples."
+  }
+
+  validation {
+    condition = alltrue([
+      for k, v in var.kata_node_pool_settings :
+      v.local_dns_mode == null || contains(["Preferred", "Required", "Disabled"], coalesce(v.local_dns_mode, "null"))
+    ])
+    error_message = "kata_node_pool_settings.local_dns_mode must be Preferred, Required, Disabled, or null on every kata node pool."
   }
 }
 
@@ -668,6 +766,15 @@ variable "network_profile" {
         the Azure default (10.244.0.0/16). Use distinct ranges when several clusters share
         peered networks.
 
+    advanced_networking_security:
+      - Advanced Container Networking Services security settings that azurerm cannot set,
+        written through the Azure API after the cluster exists. Requires
+        advanced_networking_enabled = true. Leave it null to keep the Azure defaults.
+      - advanced_network_policies: "FQDN" or "L7".
+      - transit_encryption_enabled: encrypt pod traffic between nodes with WireGuard (default
+        true); false writes "None". Changing it on a running cluster restarts Cilium on all nodes.
+      - Removing the whole object later does not revert the settings in Azure.
+
     Cilium requirements:
       - network_data_plane = "cilium" requires network_plugin = "azure"
       - network_policy = "cilium" requires network_data_plane = "cilium"
@@ -688,6 +795,10 @@ variable "network_profile" {
     idle_timeout_in_minutes     = optional(number, 30)
     outbound_ports_allocated    = optional(number, null)
     advanced_networking_enabled = optional(bool, false)
+    advanced_networking_security = optional(object({
+      advanced_network_policies  = string
+      transit_encryption_enabled = optional(bool, true)
+    }))
   })
   default = {
     network_plugin = "azure"
@@ -791,6 +902,19 @@ variable "network_profile" {
     )
     error_message = "network_profile.pod_cidr must be a valid CIDR block and requires network_plugin_mode to be 'overlay'."
   }
+  validation {
+    condition = try(var.network_profile.advanced_networking_security, null) == null ? true : (
+      var.network_profile.advanced_networking_enabled
+    )
+    error_message = "network_profile.advanced_networking_security requires advanced_networking_enabled = true."
+  }
+  validation {
+    condition = try(var.network_profile.advanced_networking_security, null) == null ? true : contains(
+      ["FQDN", "L7"],
+      var.network_profile.advanced_networking_security.advanced_network_policies
+    )
+    error_message = "network_profile.advanced_networking_security.advanced_network_policies must be FQDN or L7."
+  }
 }
 
 variable "control_plane_identity" {
@@ -821,6 +945,49 @@ variable "control_plane_identity" {
   validation {
     condition     = var.control_plane_identity.type != "SystemAssigned" || length(var.control_plane_identity.identity_ids) == 0
     error_message = "control_plane_identity.identity_ids must be empty when control_plane_identity.type is SystemAssigned."
+  }
+}
+
+variable "kubelet_identity" {
+  description = <<-EOT
+    User-assigned identity for the kubelet on every node, created before the cluster. Leave it
+    null to let AKS create the kubelet identity in the node resource group.
+
+    Requires control_plane_identity.type = "UserAssigned", and the control plane identity needs
+    the Managed Identity Operator role on this identity before the cluster is created. The
+    kubelet identity is fixed when the cluster is created: changing it later replaces the
+    cluster.
+  EOT
+  type = object({
+    client_id                 = string
+    object_id                 = string
+    user_assigned_identity_id = string
+  })
+  default = null
+
+  validation {
+    condition     = var.kubelet_identity == null || var.control_plane_identity.type == "UserAssigned"
+    error_message = "kubelet_identity requires control_plane_identity.type = \"UserAssigned\"."
+  }
+
+  validation {
+    condition = var.kubelet_identity == null ? true : alltrue([
+      can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", var.kubelet_identity.client_id)),
+      can(regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$", var.kubelet_identity.object_id)),
+      can(regex("(?i)^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\\.ManagedIdentity/userAssignedIdentities/[^/]+$", var.kubelet_identity.user_assigned_identity_id)),
+    ])
+    error_message = "kubelet_identity needs a GUID client_id and object_id and the resource ID of a user-assigned identity."
+  }
+}
+
+variable "disk_encryption_set_id" {
+  description = "ID of the Disk Encryption Set that encrypts the OS disks of all nodes with a customer-managed key, node auto provisioning nodes included. It can only be set when the cluster is created: changing it later replaces the cluster. The cluster identity needs read access to the Disk Encryption Set, and the Disk Encryption Set identity needs access to its key, before the cluster is created. Leave it null to keep platform-managed keys."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.disk_encryption_set_id == null || can(regex("(?i)^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\\.Compute/diskEncryptionSets/[^/]+$", var.disk_encryption_set_id))
+    error_message = "disk_encryption_set_id must be the resource ID of a Disk Encryption Set (Microsoft.Compute/diskEncryptionSets) or null."
   }
 }
 
