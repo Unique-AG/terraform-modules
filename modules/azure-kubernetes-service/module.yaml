@@ -11,3 +11,5 @@ changes:
     description: "Optional `network_profile.pod_cidr` for Azure CNI Overlay."
   - kind: added
     description: "Optional `run_command_enabled` and `host_encryption_enabled`."
+  - kind: added
+    description: "Optional `custom_ca_trust_certificates_base64` (AKS Custom CA Trust)."

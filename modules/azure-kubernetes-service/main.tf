@@ -26,6 +26,7 @@ resource "azurerm_kubernetes_cluster" "cluster" {
   sku_tier                            = var.sku_tier
   private_dns_zone_id                 = var.private_dns_zone_id
   run_command_enabled                 = var.run_command_enabled
+  custom_ca_trust_certificates_base64 = var.custom_ca_trust_certificates_base64
   automatic_upgrade_channel           = var.automatic_upgrade_channel
   node_os_upgrade_channel             = var.node_os_upgrade_channel
 

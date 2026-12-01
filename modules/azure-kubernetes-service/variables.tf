@@ -1107,3 +1107,14 @@ variable "host_encryption_enabled" {
   type        = bool
   default     = false
 }
+
+variable "custom_ca_trust_certificates_base64" {
+  description = "Base64-encoded PEM certificates of certificate authorities the nodes trust in addition to the system store (AKS Custom CA Trust), for example the internal CA of a private container registry. At most 10."
+  type        = list(string)
+  default     = null
+
+  validation {
+    condition     = var.custom_ca_trust_certificates_base64 == null ? true : length(var.custom_ca_trust_certificates_base64) <= 10
+    error_message = "custom_ca_trust_certificates_base64 accepts at most 10 certificates."
+  }
+}
