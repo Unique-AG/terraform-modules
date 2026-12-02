@@ -48,6 +48,35 @@ resource "aws_iam_role" "root_with_only_unresolved_bool" {
   })
 }
 
+# Tag keys may hold colons and spaces; neither makes one an unresolved key.
+resource "aws_iam_role" "root_with_only_colon_tag_key" {
+  name = "fail-root-colon-tag-key"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { StringEquals = { "aws:PrincipalTag/unique:team" = "platform" } }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "root_with_only_spaced_tag_key" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:PrincipalTag/cost center"
+      values   = ["platform"]
+    }
+  }
+}
+
 data "aws_iam_policy_document" "bare_account_id" {
   statement {
     actions = ["sts:AssumeRole"]
