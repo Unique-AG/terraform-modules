@@ -257,6 +257,84 @@ data "aws_iam_policy_document" "root_with_role_inside_wildcards_any_account" {
   }
 }
 
+# Matches every role in each account that starts with 1111.
+data "aws_iam_policy_document" "root_with_partial_account_wildcard" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::1111*:*role*"]
+    }
+  }
+}
+
+# A dynamic condition whose operator can't name principals doesn't stand in for one.
+data "aws_iam_policy_document" "root_with_only_dynamic_exclusion" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    dynamic "condition" {
+      for_each = var.principal_condition
+      content {
+        test     = "ArnNotLike"
+        variable = "aws:PrincipalArn"
+        values   = condition.value
+      }
+    }
+  }
+}
+
+# A dynamic condition on another key names no principal either.
+data "aws_iam_policy_document" "root_with_only_dynamic_other_key" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    dynamic "condition" {
+      for_each = var.principal_condition
+      content {
+        test     = "StringEquals"
+        variable = "aws:SourceAccount"
+        values   = condition.value
+      }
+    }
+  }
+}
+
+# A dynamic condition doesn't excuse a resolved role/*.
+data "aws_iam_policy_document" "root_with_role_wildcard_and_dynamic_condition" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::111122223333:role/*"]
+    }
+    dynamic "condition" {
+      for_each = var.principal_condition
+      content {
+        test     = "ArnLike"
+        variable = "aws:PrincipalArn"
+        values   = condition.value
+      }
+    }
+  }
+}
+
 # Matches every principal in the account: the colon before the type is missing.
 data "aws_iam_policy_document" "root_with_account_prefix" {
   statement {

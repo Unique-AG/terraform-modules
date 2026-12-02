@@ -39,22 +39,23 @@ def arn_parts(value: str) -> list[str]:
 
 
 def matches_made_up_principal(value: str, parts: list[str], is_arn: bool) -> bool:
-    """Matches a role or user named `+` in the value's own partition and account. IAM's `*` and `?`
-    match any run and any one character; a variable matches anything."""
+    """Matches a role or user named `+` in an account its digits allow. IAM's `*` and `?` match any run
+    and any one character; a variable matches anything."""
     partition = parts[1] if is_arn and len(parts) > 1 and not re.search(r"[*?$]", parts[1]) else "aws"
-    account = re.search(r"\d{12}", value)
+    runs = re.findall(r"\d{1,12}", value)
+    accounts = {"123456789012"} | {r.ljust(12, "0") for r in runs} | {r.rjust(12, "0") for r in runs}
     pattern = re.sub(r"\$\{[^}]*\}", "*", value)
     regex = re.compile("".join(".*" if c == "*" else "." if c == "?" else re.escape(c) for c in pattern))
     return any(
-        regex.fullmatch(f"arn:{partition}:iam::{account[0] if account else '123456789012'}:{kind}/+")
+        regex.fullmatch(f"arn:{partition}:iam::{account}:{kind}/+")
+        for account in accounts
         for kind in ("role", "user")
     )
 
 
 def names_no_one(value: str) -> bool:
-    """Matches every role or user: it matches a made-up one (`*role*`, `arn*`), or has no letter or digit
-    after the type (`*`, `arn:aws:*`, `role*`, `role/*`, `role/*-*`). An ARN's resource is everything after
-    its fifth colon, since a role path may hold colons."""
+    """Matches every role or user: it matches a made-up one, or has no letter or digit after the type.
+    An ARN's resource is everything after its fifth colon, since a role path may hold colons."""
     parts = arn_parts(value)
     is_arn = parts[0] == "arn"
     resource = ":".join(parts[5:]) if is_arn and len(parts) > 5 else parts[-1]
@@ -83,6 +84,11 @@ def matches(operator: Any) -> bool:
     return "not" not in op and ("equals" in op or "like" in op)
 
 
+def could_name(operator: Any) -> bool:
+    """An Equals or Like operator, or one checkov left unresolved."""
+    return not OPERATOR.match(str(operator)) or matches(operator)
+
+
 def names_principals(operator: Any, values: Any) -> bool:
     """A matching operator whose values are all named. Values are OR'ed, so one role/* or user/*
     admits every role or user in the account."""
@@ -91,6 +97,10 @@ def names_principals(operator: Any, values: Any) -> bool:
     if not flat or not OPERATOR.match(str(operator)):
         return True
     return matches(operator) and not any(isinstance(v, str) and names_no_one(v) for v in flat)
+
+
+def test_and_key(condition: dict[str, Any]) -> tuple[str, str]:
+    return str(as_list(condition.get("test", [""]))[0]), str(as_list(condition.get("variable", [""]))[0])
 
 
 def is_assume(actions: Any) -> bool:
@@ -127,7 +137,7 @@ class RoleTrustNamesPrincipals(BaseResourceCheck):
             # An unresolved Condition, or block whose operator could name principals, passes unjudged,
             # unless a resolved aws:PrincipalArn block judges the statement.
             unresolved = not isinstance(condition, dict) or any(
-                not isinstance(b, dict) and (not OPERATOR.match(str(op)) or matches(op)) for op, b in blocks
+                not isinstance(b, dict) and could_name(op) for op, b in blocks
             )
             named = any(judged) or (not judged and unresolved)
             if roots and not named:
@@ -154,10 +164,23 @@ class PolicyDocumentTrustNamesPrincipals(BaseDataCheck):
             ]
             # The provider merges blocks with the same test and variable into one list of OR'ed values.
             merged: dict[str, list[Any]] = {}
+            unresolved = False
             for c in as_list(statement.get("condition", [])):
-                if isinstance(c, dict) and str(as_list(c.get("variable", [""]))[0]).lower() == "aws:principalarn":
-                    merged.setdefault(str(as_list(c.get("test", [""]))[0]), []).extend(flatten(c.get("values", [])))
-            named = any(names_principals(test, values) for test, values in merged.items())
+                if not isinstance(c, dict):
+                    continue
+                test, key = test_and_key(c)
+                if key.lower() == "aws:principalarn":
+                    merged.setdefault(test, []).extend(flatten(c.get("values", [])))
+                elif ":" not in key:  # unresolved, such as `var.key`
+                    unresolved = unresolved or could_name(test)
+            # A dynamic condition's values are unresolved, whatever they hold.
+            for d in as_list(statement.get("dynamic", [])):
+                for c in as_list((d.get("condition") or {}).get("content", [])) if isinstance(d, dict) else []:
+                    test, key = test_and_key(c) if isinstance(c, dict) else ("", "")
+                    if key.lower() == "aws:principalarn" or key and ":" not in key:
+                        unresolved = unresolved or could_name(test)
+            judged = [names_principals(test, values) for test, values in merged.items()]
+            named = any(judged) or (not judged and unresolved)
             if roots and not named:
                 return CheckResult.FAILED
         return CheckResult.PASSED

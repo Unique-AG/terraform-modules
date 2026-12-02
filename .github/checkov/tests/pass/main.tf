@@ -211,6 +211,63 @@ data "aws_iam_policy_document" "root_with_unresolved_prefixes" {
   }
 }
 
+variable "condition_key" {
+  type = string
+}
+
+variable "account_id" {
+  type = string
+}
+
+data "aws_iam_policy_document" "root_with_dynamic_condition" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    dynamic "condition" {
+      for_each = var.principal_arns
+      content {
+        test     = "ArnLike"
+        variable = "aws:PrincipalArn"
+        values   = [condition.value]
+      }
+    }
+  }
+}
+
+data "aws_iam_policy_document" "root_with_unresolved_condition_key" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = var.condition_key
+      values   = ["arn:aws:iam::111122223333:role/deployer"]
+    }
+  }
+}
+
+# A wildcard inside a name still names roles, whichever account the variable holds.
+data "aws_iam_policy_document" "root_with_name_wildcard_any_account" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::${var.account_id}:role/ci-*"]
+    }
+  }
+}
+
 # A name suffix names the roles and users that end with it, even one that ends in role.
 data "aws_iam_policy_document" "root_with_name_suffix" {
   statement {
