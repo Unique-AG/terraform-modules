@@ -8,6 +8,24 @@ resource "aws_iam_role" "root_without_condition" {
   })
 }
 
+variable "assume_flag" {
+  type = string
+}
+
+# An unresolved sibling block doesn't excuse a resolved role/*.
+resource "aws_iam_role" "root_with_role_wildcard_and_unresolved_block" {
+  name = "fail-root-role-wildcard-unresolved"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { ArnLike = { "aws:PrincipalArn" = "arn:aws:iam::111122223333:role/*" }, Bool = var.assume_flag }
+    }]
+  })
+}
+
 data "aws_iam_policy_document" "bare_account_id" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -88,6 +106,102 @@ data "aws_iam_policy_document" "root_with_any_arn" {
       test     = "StringLike"
       variable = "aws:PrincipalArn"
       values   = ["*"]
+    }
+  }
+}
+
+# Matches every ARN, like * does.
+data "aws_iam_policy_document" "root_with_any_string" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:PrincipalArn"
+      values   = ["*:*"]
+    }
+  }
+}
+
+# Matches every ARN in the partition.
+data "aws_iam_policy_document" "root_with_partial_arn" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:*"]
+    }
+  }
+}
+
+# Matches every role, the wildcard written before the type.
+data "aws_iam_policy_document" "root_with_prefixed_role_wildcard" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::111122223333:*role/*"]
+    }
+  }
+}
+
+# Matches every role with a hyphen in its name: no letter or digit names one.
+data "aws_iam_policy_document" "root_with_punctuation_wildcard" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::111122223333:role/*-*"]
+    }
+  }
+}
+
+# Matches every role: the wildcard follows the type with no slash.
+data "aws_iam_policy_document" "root_with_type_prefix_wildcard" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::111122223333:role*"]
+    }
+  }
+}
+
+# Matches nearly every ARN: no letter or digit names one.
+data "aws_iam_policy_document" "root_with_punctuation_only" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:PrincipalArn"
+      values   = ["*-*"]
     }
   }
 }

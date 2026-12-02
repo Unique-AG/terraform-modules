@@ -104,6 +104,79 @@ data "aws_iam_policy_document" "root_with_unresolved_test" {
   }
 }
 
+# A role named user, and every role under one path, are named.
+data "aws_iam_policy_document" "root_with_type_word_names" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::111122223333:role/user", "arn:aws:iam::111122223333:role/aws-reserved/sso.amazonaws.com/*"]
+    }
+  }
+}
+
+resource "aws_iam_role" "deployers" {
+  count = 2
+  name  = "pass-deployer-${count.index}"
+  assume_role_policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { Service = "ec2.amazonaws.com" } }]
+  })
+}
+
+# checkov leaves a splat unresolved, and its [*] is no wildcard.
+data "aws_iam_policy_document" "root_with_splat_values" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+      values   = aws_iam_role.deployers[*].arn
+    }
+  }
+}
+
+# A function around the splat leaves it unresolved too.
+data "aws_iam_policy_document" "root_with_wrapped_splat_values" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+      values   = tolist(aws_iam_role.deployers[*].arn)
+    }
+  }
+}
+
+# A name suffix names the roles and users that end with it, even one that ends in role.
+data "aws_iam_policy_document" "root_with_name_suffix" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:PrincipalArn"
+      values   = ["*-admin", "*role"]
+    }
+  }
+}
+
 resource "aws_ram_resource_share" "org_only" {
   name                      = "pass-org-only"
   allow_external_principals = false

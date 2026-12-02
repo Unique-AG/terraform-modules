@@ -37,12 +37,26 @@ if [ "$passed" -eq 0 ] || [ "$failed_count" -ne 0 ]; then
   echo "::error::.github/checkov/tests/pass should pass every check; ${passed} passed, ${failed_count} failed"
   exit 1
 fi
-failed=$(in_docker "$CHECKOV_IMAGE" -d .github/checkov/tests/fail --framework terraform \
-  --external-checks-dir .github/checkov --check "$CUSTOM_CHECKS" -o json --soft-fail \
-  | jq -r '.results.failed_checks[].check_id' | sort -u | paste -sd, -)
+results=$(in_docker "$CHECKOV_IMAGE" -d .github/checkov/tests/fail --framework terraform \
+  --external-checks-dir .github/checkov --check "$CUSTOM_CHECKS" -o json --soft-fail)
+failed=$(jq -r '.results.failed_checks[].check_id' <<< "$results" | sort -u | paste -sd, -)
 expected=$(tr ',' '\n' <<< "$CUSTOM_CHECKS" | sort -u | paste -sd, -)
 if [ "$failed" != "$expected" ]; then
   echo "::error::.github/checkov/tests/fail should fail ${expected}; it failed ${failed:-nothing}"
+  exit 1
+fi
+# Each resource in tests/fail fails exactly one check, so a fixture that stops failing is caught.
+stray=$(jq -r '(.results.failed_checks | group_by(.resource) | map({(.[0].resource): length}) | add // {}) as $n
+  | [(.results.passed_checks + .results.failed_checks)[].resource] | unique
+  | map(select(($n[.] // 0) != 1)) | join(",")' <<< "$results")
+if [ -n "$stray" ]; then
+  echo "::error::each resource in .github/checkov/tests/fail should fail exactly one check: ${stray}"
+  exit 1
+fi
+judged=$(jq '[(.results.passed_checks + .results.failed_checks)[].resource] | unique | length' <<< "$results")
+declared=$(grep -cE '^(resource|data) "' .github/checkov/tests/fail/main.tf)
+if [ "$judged" -ne "$declared" ]; then
+  echo "::error::checkov judged ${judged} of the ${declared} resources in .github/checkov/tests/fail"
   exit 1
 fi
 

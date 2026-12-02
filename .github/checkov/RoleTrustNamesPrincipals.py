@@ -11,9 +11,9 @@ from checkov.terraform.checks.resource.base_resource_check import BaseResourceCh
 # A bare account ID or any "...:root" ARN, including ones whose account is still a variable.
 ACCOUNT_ROOT = re.compile(r"^\d{12}$|:root$")
 
-# A value that names no principal: anything, or any role or user in an account (`*`, `role/*`,
-# `role/**`, `user/*`, `*/*`). The account part (an ID or `${}`) ends at the first colon outside `${}`.
-WILDCARD_ONLY = re.compile(r"^[*?]+$|^arn:[^:]*:iam::(?:\$\{[^}]*\}|[^:$])*:(?:(?:role|user)/?)?[*?/]*$")
+# Terraform syntax outside an ARN: checkov left an expression unresolved, such as `aws_iam_role.a[*].arn`
+# or `tolist(...)` (3.3.16) and `${...}` (3.3.29). Such a value passes unjudged.
+EXPRESSION = re.compile(r"[.(\[$]")
 
 
 def as_list(value: Any) -> list[Any]:
@@ -22,6 +22,39 @@ def as_list(value: Any) -> list[Any]:
 
 def flatten(value: Any) -> list[Any]:
     return [item for v in as_list(value) for item in (flatten(v) if isinstance(v, list) else [v])]
+
+
+def arn_parts(value: str) -> list[str]:
+    """Colon-separated parts; a `${}` interpolation stays whole, colons and all."""
+    parts, depth, start = [], 0, 0
+    for i, ch in enumerate(value):
+        if value.startswith("${", i):
+            depth += 1
+        elif ch == "}" and depth:
+            depth -= 1
+        elif ch == ":" and not depth:
+            parts.append(value[start:i])
+            start = i + 1
+    return parts + [value[start:]]
+
+
+def names_no_one(value: str) -> bool:
+    """No letter or digit after the type: `*`, `*:*`, `arn:aws:*`, `role*`, `role/*`, `*role/*`, `role/*-*`.
+    An ARN's resource is everything after its fifth colon, since a role path may hold colons."""
+    parts = arn_parts(value)
+    is_arn = parts[0] == "arn"
+    resource = ":".join(parts[5:]) if is_arn and len(parts) > 5 else parts[-1]
+    if (not is_arn and EXPRESSION.search(value)) or "${" in resource:
+        return False
+    segments = resource.split("/")
+    if len(segments) == 1:  # `*`, `*-*`, or the start of a type then wildcards, such as `role*`
+        literal = re.sub(r"[*?]", "", resource)
+        typed = re.fullmatch(r"([A-Za-z]*)[*?]+", resource)
+        return literal != resource and (
+            not re.search(r"[A-Za-z0-9]", literal)
+            or bool(typed) and ("role".startswith(typed[1].lower()) or "user".startswith(typed[1].lower()))
+        )
+    return not any(re.search(r"[A-Za-z0-9]", segment) for segment in segments[1:])
 
 
 # An operator checkov resolved; an unresolved one reaches the check as its expression, e.g. `var.op`.
@@ -38,7 +71,7 @@ def names_principals(operator: Any, values: Any) -> bool:
     op = str(operator).lower()
     if "not" in op or not ("equals" in op or "like" in op):
         return False
-    return not any(isinstance(v, str) and WILDCARD_ONLY.search(v) for v in flat)
+    return not any(isinstance(v, str) and names_no_one(v) for v in flat)
 
 
 def is_assume(actions: Any) -> bool:
@@ -64,11 +97,18 @@ class RoleTrustNamesPrincipals(BaseResourceCheck):
             roots = [p for p in as_list(principal.get("AWS", [])) if isinstance(p, str) and ACCOUNT_ROOT.search(p)] \
                 if isinstance(principal, dict) else []
             condition = statement.get("Condition") or {}
-            named = any(
-                isinstance(block, dict)
-                and any(k.lower() == "aws:principalarn" and names_principals(operator, v) for k, v in block.items())
-                for operator, block in condition.items()
-            )
+            blocks = list(condition.items()) if isinstance(condition, dict) else []
+            judged = [
+                names_principals(operator, v)
+                for operator, block in blocks
+                if isinstance(block, dict)
+                for k, v in block.items()
+                if k.lower() == "aws:principalarn"
+            ]
+            # A Condition or block checkov couldn't resolve to a map passes unjudged, unless a
+            # resolved aws:PrincipalArn block judges the statement.
+            unresolved = not isinstance(condition, dict) or any(not isinstance(b, dict) for _, b in blocks)
+            named = any(judged) or (not judged and unresolved)
             if roots and not named:
                 return CheckResult.FAILED
         return CheckResult.PASSED

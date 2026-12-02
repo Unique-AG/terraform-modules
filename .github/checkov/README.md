@@ -10,4 +10,4 @@ The landing zone runs the same checks, under the same IDs, on its layers.
 | `CKV2_UQ_AWS_3` | Every ECR repository has a lifecycle policy | IAC-11 |
 | `CKV_UQ_AWS_4` | An ElastiCache replication group uses its own subnet group, not the default | IAC-06 |
 
-Every resource in `tests/pass` passes every check, and each check fails at least one resource in `tests/fail`. Add a resource to each when you add or change a check.
+Every resource in `tests/pass` passes every check. Every resource in `tests/fail` fails exactly one check, and each check fails at least one of them, so `tests/fail` holds no helper resources. Add a resource to each when you add or change a check.
