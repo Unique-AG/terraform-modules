@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: Proprietary
 # SPDX-SnippetCopyrightText: 2026 © Unique AG
 # SPDX-SnippetEnd
-# Checks each modules/aws-* against STANDARD.md: TFLint, trivy (blocking at high), checkov
-# with .github/checkov and terraform test. tf.validate.yaml covers fmt, docs and examples.
+# Checks each modules/aws-* against STANDARD.md: TFLint, trivy (blocking at high and above),
+# checkov with .github/checkov, and terraform test. tf.validate.yaml covers fmt, docs, examples.
 set -euo pipefail
 shopt -s nullglob
 
