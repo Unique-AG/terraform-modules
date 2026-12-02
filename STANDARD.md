@@ -21,9 +21,9 @@ Format with `terraform fmt` and follow the style guide. Put each module in its o
 
 Every module and layer sets `required_version`, and gives a version constraint for each provider in `required_providers`. A layer commits its `.terraform.lock.hcl`.
 
-A layer calls a module from this repository by its release tag (`?ref=<module>-<version>`). It never calls one by branch, by a commit that isn't a release, or as a copy kept in another repository. A module never declares a `provider` block; its caller passes the providers in.
+A layer calls a module from this repository at a release: the full commit SHA its release tag points to (`?ref=<sha>`), since a tag can be moved and a SHA can't. A comment above the `source` line names the release, so update automation can raise the pin, for example `# renovate: datasource=github-tags depName=aws-naming packageName=unique-ag/terraform-modules currentValue=1.0.0`. A layer never calls a module by branch, by a commit that isn't a release, or as a copy kept in another repository. A module never declares a `provider` block; its caller passes the providers in.
 
-**Checked by:** the gate (TFLint `terraform_required_version`, `terraform_required_providers`, `terraform_module_pinned_source`) and review.
+**Checked by:** the gate (TFLint `terraform_required_version`, `terraform_required_providers`, `terraform_module_pinned_source`) and review (the SHA is the one the named release's tag points to).
 
 ### IAC-03 Typed and validated inputs
 
