@@ -12,6 +12,10 @@ variable "assume_flag" {
   type = string
 }
 
+variable "principal_condition" {
+  type = any
+}
+
 # An unresolved sibling block doesn't excuse a resolved role/*.
 resource "aws_iam_role" "root_with_role_wildcard_and_unresolved_block" {
   name = "fail-root-role-wildcard-unresolved"
@@ -21,7 +25,7 @@ resource "aws_iam_role" "root_with_role_wildcard_and_unresolved_block" {
       Effect    = "Allow"
       Action    = "sts:AssumeRole"
       Principal = { AWS = "arn:aws:iam::111122223333:root" }
-      Condition = { ArnLike = { "aws:PrincipalArn" = "arn:aws:iam::111122223333:role/*" }, Bool = var.assume_flag }
+      Condition = { ArnLike = { "aws:PrincipalArn" = "arn:aws:iam::111122223333:role/*" }, StringEquals = var.principal_condition }
     }]
   })
 }
@@ -241,7 +245,7 @@ data "aws_iam_policy_document" "root_with_wildcard_in_second_block" {
   }
 }
 
-# A dot is no expression: *.* matches every ARN that holds one, such as an SSO role's.
+# Matches every ARN that holds a dot, such as an SSO role's.
 data "aws_iam_policy_document" "root_with_dotted_wildcard" {
   statement {
     actions = ["sts:AssumeRole"]

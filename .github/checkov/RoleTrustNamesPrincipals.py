@@ -12,7 +12,7 @@ from checkov.terraform.checks.resource.base_resource_check import BaseResourceCh
 ACCOUNT_ROOT = re.compile(r"^\d{12}$|:root$")
 
 # A function call checkov left unresolved, such as `tolist(...)` or `trimsuffix(...)/*`, passes unjudged
-# like an interpolation (names_no_one). A wildcard such as `*.*` is no expression.
+# like an interpolation (names_no_one).
 EXPRESSION = re.compile(r"^[A-Za-z_][\w:]*\(")
 
 

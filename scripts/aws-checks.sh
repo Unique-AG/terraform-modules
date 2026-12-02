@@ -26,21 +26,21 @@ if ! docker run --rm -v "$REPO_ROOT:/workdir" --entrypoint test "$CHECKOV_IMAGE"
   exit 1
 fi
 
-# Every custom check passes tests/pass and fails in tests/fail, so a check that
-# stops matching can't pass the modules unnoticed.
+# Every custom check passes in tests/pass, which fails nothing, and fails in tests/fail,
+# so a check that stops matching can't pass the modules unnoticed.
 echo "Testing the custom checks"
-summary=$(in_docker "$CHECKOV_IMAGE" -d .github/checkov/tests/pass --framework terraform \
-  --external-checks-dir .github/checkov --check "$CUSTOM_CHECKS" -o json --soft-fail \
-  | jq -r '"\(.summary.passed // 0) \(.summary.failed // 0)"')
-read -r passed failed_count <<< "$summary"
-if [ "$passed" -eq 0 ] || [ "$failed_count" -ne 0 ]; then
-  echo "::error::.github/checkov/tests/pass should pass every check; ${passed} passed, ${failed_count} failed"
+expected=$(tr ',' '\n' <<< "$CUSTOM_CHECKS" | sort -u | paste -sd, -)
+passes=$(in_docker "$CHECKOV_IMAGE" -d .github/checkov/tests/pass --framework terraform \
+  --external-checks-dir .github/checkov --check "$CUSTOM_CHECKS" -o json --soft-fail)
+passed=$(jq -r '.results.passed_checks[].check_id' <<< "$passes" | sort -u | paste -sd, -)
+failed_count=$(jq '.results.failed_checks | length' <<< "$passes")
+if [ "$passed" != "$expected" ] || [ "$failed_count" -ne 0 ]; then
+  echo "::error::.github/checkov/tests/pass should pass ${expected} and fail nothing; it passed ${passed:-nothing} and failed ${failed_count}"
   exit 1
 fi
 results=$(in_docker "$CHECKOV_IMAGE" -d .github/checkov/tests/fail --framework terraform \
   --external-checks-dir .github/checkov --check "$CUSTOM_CHECKS" -o json --soft-fail)
 failed=$(jq -r '.results.failed_checks[].check_id' <<< "$results" | sort -u | paste -sd, -)
-expected=$(tr ',' '\n' <<< "$CUSTOM_CHECKS" | sort -u | paste -sd, -)
 if [ "$failed" != "$expected" ]; then
   echo "::error::.github/checkov/tests/fail should fail ${expected}; it failed ${failed:-nothing}"
   exit 1
