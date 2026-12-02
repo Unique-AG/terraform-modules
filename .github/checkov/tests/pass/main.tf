@@ -36,6 +36,74 @@ data "aws_iam_policy_document" "root_with_named_principals" {
   }
 }
 
+# Every value names something: a role, and the roles under one path.
+resource "aws_iam_role" "root_with_role_and_path" {
+  name = "pass-root-with-role-and-path"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { ArnEquals = { "aws:PrincipalArn" = ["arn:aws:iam::111122223333:role/deployer", "arn:aws:iam::111122223333:role/ci/*"] } }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "root_with_role_and_path" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::111122223333:role/deployer", "arn:aws:iam::111122223333:role/ci/*"]
+    }
+  }
+}
+
+# checkov can't resolve these, so the check can't judge them and passes them.
+variable "principal_arns" {
+  type = list(string)
+}
+
+variable "condition_test" {
+  type = string
+}
+
+data "aws_iam_policy_document" "root_with_unresolved_values" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = var.principal_arns
+    }
+  }
+}
+
+data "aws_iam_policy_document" "root_with_unresolved_test" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = var.condition_test
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::111122223333:role/deployer"]
+    }
+  }
+}
+
 resource "aws_ram_resource_share" "org_only" {
   name                      = "pass-org-only"
   allow_external_principals = false
@@ -59,4 +127,18 @@ resource "aws_elasticache_replication_group" "own_subnet_group" {
   replication_group_id = "pass-own-subnet-group"
   description          = "pass"
   subnet_group_name    = "pass-subnets"
+}
+
+# A role path may hold colons; a path-scoped wildcard below one names its roles.
+resource "aws_iam_role" "root_with_colon_role_path" {
+  name = "pass-root-with-colon-role-path"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { ArnLike = { "aws:PrincipalArn" = "arn:aws:iam::111122223333:role/team:/*" } }
+    }]
+  })
 }

@@ -11,9 +11,35 @@ from checkov.terraform.checks.resource.base_resource_check import BaseResourceCh
 # A bare account ID or any "...:root" ARN, including ones whose account is still a variable.
 ACCOUNT_ROOT = re.compile(r"^\d{12}$|:root$")
 
+# A value that names no principal: anything, or any role or user, in an account (`*`, `role/*`,
+# `role/**`, `user/*`, `*/*`). The account part is an ID or an interpolation, which may hold a
+# colon; it stops at the first colon outside `${}`, as a role path may hold colons too.
+WILDCARD_ONLY = re.compile(r"^[*?]+$|^arn:[^:]*:iam::(?:\$\{[^}]*\}|[^:$])*:(?:(?:role|user)/?)?[*?/]*$")
+
 
 def as_list(value: Any) -> list[Any]:
     return value if isinstance(value, list) else [value]
+
+
+def flatten(value: Any) -> list[Any]:
+    return [item for v in as_list(value) for item in (flatten(v) if isinstance(v, list) else [v])]
+
+
+# An operator checkov resolved; an unresolved one reaches the check as its expression, e.g. `var.op`.
+OPERATOR = re.compile(r"^[A-Za-z:]+$")
+
+
+def names_principals(operator: Any, values: Any) -> bool:
+    """A matching operator whose values are all named. Values are OR'ed, so one role/* or user/*
+    admits every role or user in the account; a Not or Null operator names none either."""
+    flat = flatten(values)
+    # checkov resolves a variable it has no value for to [], and an empty list admits no one.
+    if not flat or not OPERATOR.match(str(operator)):
+        return True
+    op = str(operator).lower()
+    if "not" in op or not ("equals" in op or "like" in op):
+        return False
+    return not any(isinstance(v, str) and WILDCARD_ONLY.search(v) for v in flat)
 
 
 def is_assume(actions: Any) -> bool:
@@ -40,8 +66,9 @@ class RoleTrustNamesPrincipals(BaseResourceCheck):
                 if isinstance(principal, dict) else []
             condition = statement.get("Condition") or {}
             named = any(
-                isinstance(block, dict) and any(k.lower() == "aws:principalarn" for k in block)
-                for block in condition.values()
+                isinstance(block, dict)
+                and any(k.lower() == "aws:principalarn" and names_principals(operator, v) for k, v in block.items())
+                for operator, block in condition.items()
             )
             if roots and not named:
                 return CheckResult.FAILED
@@ -65,10 +92,12 @@ class PolicyDocumentTrustNamesPrincipals(BaseDataCheck):
                 for identifier in sum((as_list(i) for i in block.get("identifiers", [])), [])
                 if isinstance(identifier, str) and ACCOUNT_ROOT.search(identifier)
             ]
-            named = any(
-                isinstance(c, dict) and str(as_list(c.get("variable", [""]))[0]).lower() == "aws:principalarn"
-                for c in as_list(statement.get("condition", []))
-            )
+            # The provider merges blocks with the same test and variable into one list of OR'ed values.
+            merged: dict[str, list[Any]] = {}
+            for c in as_list(statement.get("condition", [])):
+                if isinstance(c, dict) and str(as_list(c.get("variable", [""]))[0]).lower() == "aws:principalarn":
+                    merged.setdefault(str(as_list(c.get("test", [""]))[0]), []).extend(flatten(c.get("values", [])))
+            named = any(names_principals(test, values) for test, values in merged.items())
             if roots and not named:
                 return CheckResult.FAILED
         return CheckResult.PASSED
