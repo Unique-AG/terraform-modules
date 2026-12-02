@@ -118,11 +118,7 @@ variable "storage_management_policy_default" {
 }
 
 variable "containers" {
-  description = <<-EOT
-    Map of containers to create in the storage account where the key is the name.
-    `immutability` adds a time-based retention policy: blobs can be written once and not changed or deleted for `period_in_days`.
-    Leave `locked` false until the policy is checked: a locked policy can only be extended, never removed, and the account cannot be deleted while it protects blobs.
-  EOT
+  description = "Map of containers to create in the storage account where the key is the name. `immutability` makes a container write-once for `period_in_days`, see Write-once containers in the README."
   type = map(object({
     access_type = optional(string, "private")
     immutability = optional(object({
@@ -135,9 +131,20 @@ variable "containers" {
   validation {
     condition = alltrue([
       for container in values(var.containers) :
-      container.immutability == null ? true : container.immutability.period_in_days >= 1 && container.immutability.period_in_days <= 146000
+      container.immutability == null ? true : (
+        floor(container.immutability.period_in_days) == container.immutability.period_in_days &&
+        container.immutability.period_in_days >= 1 &&
+        container.immutability.period_in_days <= 146000
+      )
     ])
-    error_message = "immutability.period_in_days must be between 1 and 146000."
+    error_message = "immutability.period_in_days must be a whole number between 1 and 146000."
+  }
+
+  validation {
+    condition = !var.is_nfs_mountable || alltrue([
+      for container in values(var.containers) : container.immutability == null
+    ])
+    error_message = "immutability is not supported when is_nfs_mountable is true."
   }
 }
 
