@@ -122,6 +122,16 @@ resource "azurerm_storage_container" "container" {
   container_access_type = each.value.access_type
 }
 
+resource "azurerm_storage_container_immutability_policy" "container" {
+  for_each = {
+    for name, container in var.containers : name => container.immutability
+    if container.immutability != null
+  }
+  storage_container_resource_manager_id = azurerm_storage_container.container[each.key].id
+  immutability_period_in_days           = each.value.period_in_days
+  locked                                = each.value.locked
+}
+
 resource "azurerm_private_endpoint" "storage_account_pe_map" {
   for_each = var.private_endpoints
 
