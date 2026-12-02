@@ -380,6 +380,22 @@ data "aws_iam_policy_document" "root_with_account_prefix" {
   }
 }
 
+# Matches every principal in each account whose id starts with 11 and has 33 later, such as 111122223333.
+data "aws_iam_policy_document" "root_with_split_account_wildcard" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::11*33*"]
+    }
+  }
+}
+
 # Matches nearly every ARN: no letter or digit names one.
 data "aws_iam_policy_document" "root_with_punctuation_only" {
   statement {

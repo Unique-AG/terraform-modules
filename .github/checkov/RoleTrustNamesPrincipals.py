@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import fnmatch
 import re
 from typing import Any
 
@@ -39,19 +38,34 @@ def arn_parts(value: str) -> list[str]:
     return parts + [value[start:]]
 
 
+def glob_matches(pattern: str, cells: list[str | None]) -> bool:
+    """IAM's `*` and `?` against cells, where None is any digit: greedy, back to the last `*` on a miss."""
+    p = c = 0
+    star = mark = -1
+    while c < len(cells):
+        if p < len(pattern) and pattern[p] == "*":
+            star, mark, p = p, c, p + 1
+        elif p < len(pattern) and (pattern[p] in ("?", cells[c]) or cells[c] is None and pattern[p] in "0123456789"):
+            p, c = p + 1, c + 1
+        elif star >= 0:
+            mark += 1
+            p, c = star + 1, mark
+        else:
+            return False
+    return all(ch == "*" for ch in pattern[p:])
+
+
 def matches_made_up_principal(value: str, parts: list[str], is_arn: bool, resource: str) -> bool:
     """Matches a role or user named `+`: a full ARN by its resource, as wildcards before it only widen it;
-    anything else as a whole ARN in an account its digits allow, a variable matching anything."""
+    anything else as a whole ARN in some account, a variable matching anything."""
+    kinds = ("role", "user")
     if is_arn and len(parts) > 5:
-        pattern, probes = resource, ["role/+", "user/+"]
+        pattern, templates = resource, [[*f"{kind}/+"] for kind in kinds]
     else:
         partition = parts[1] if is_arn and len(parts) > 1 and not re.search(r"[*?$]", parts[1]) else "aws"
-        runs = re.findall(r"\d{1,12}", value)
-        accounts = {"123456789012"} | {r.ljust(12, "0") for r in runs} | {r.rjust(12, "0") for r in runs}
         pattern = re.sub(r"\$\{[^}]*\}", "*", value)
-        probes = [f"arn:{partition}:iam::{account}:{kind}/+" for account in accounts for kind in ("role", "user")]
-    regex = re.compile(fnmatch.translate(pattern.replace("[", "[[]")))  # IAM has no character classes
-    return any(regex.match(probe) for probe in probes)
+        templates = [[*f"arn:{partition}:iam::", *[None] * 12, *f":{kind}/+"] for kind in kinds]
+    return any(glob_matches(pattern, cells) for cells in templates)
 
 
 def names_no_one(value: str) -> bool:
