@@ -38,14 +38,30 @@ def arn_parts(value: str) -> list[str]:
     return parts + [value[start:]]
 
 
+def matches_made_up_principal(value: str, parts: list[str], is_arn: bool) -> bool:
+    """Matches a role or user named `+` in the value's own partition and account. IAM's `*` and `?`
+    match any run and any one character; a variable matches anything."""
+    partition = parts[1] if is_arn and len(parts) > 1 and not re.search(r"[*?$]", parts[1]) else "aws"
+    account = re.search(r"\d{12}", value)
+    pattern = re.sub(r"\$\{[^}]*\}", "*", value)
+    regex = re.compile("".join(".*" if c == "*" else "." if c == "?" else re.escape(c) for c in pattern))
+    return any(
+        regex.fullmatch(f"arn:{partition}:iam::{account[0] if account else '123456789012'}:{kind}/+")
+        for kind in ("role", "user")
+    )
+
+
 def names_no_one(value: str) -> bool:
-    """No letter or digit after the type: `*`, `*:*`, `arn:aws:*`, `role*`, `role/*`, `*role/*`, `role/*-*`.
-    An ARN's resource is everything after its fifth colon, since a role path may hold colons."""
+    """Matches every role or user: it matches a made-up one (`*role*`, `arn*`), or has no letter or digit
+    after the type (`*`, `arn:aws:*`, `role*`, `role/*`, `role/*-*`). An ARN's resource is everything after
+    its fifth colon, since a role path may hold colons."""
     parts = arn_parts(value)
     is_arn = parts[0] == "arn"
     resource = ":".join(parts[5:]) if is_arn and len(parts) > 5 else parts[-1]
     if (not is_arn and EXPRESSION.search(value)) or "${" in resource:
         return False
+    if matches_made_up_principal(value, parts, is_arn):
+        return True
     segments = resource.split("/")
     if len(segments) == 1:  # `*`, `*-*`, or the start of a type then wildcards, such as `role*`
         literal = re.sub(r"[*?]", "", resource)

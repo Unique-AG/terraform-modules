@@ -16,6 +16,10 @@ variable "principal_condition" {
   type = any
 }
 
+variable "account_id" {
+  type = string
+}
+
 # An unresolved sibling block doesn't excuse a resolved role/*.
 resource "aws_iam_role" "root_with_role_wildcard_and_unresolved_block" {
   name = "fail-root-role-wildcard-unresolved"
@@ -204,6 +208,67 @@ data "aws_iam_policy_document" "root_with_type_prefix_wildcard" {
       test     = "ArnLike"
       variable = "aws:PrincipalArn"
       values   = ["arn:aws:iam::111122223333:role*"]
+    }
+  }
+}
+
+# Matches every role: the wildcards hide the type, so the letters left name no one.
+resource "aws_iam_role" "root_with_role_inside_wildcards" {
+  name = "fail-root-role-inside-wildcards"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { ArnLike = { "aws:PrincipalArn" = "arn:aws:iam::111122223333:*role*" } }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "root_with_role_inside_wildcards" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::111122223333:r?le*"]
+    }
+  }
+}
+
+# Matches every role, whichever account the variable holds.
+data "aws_iam_policy_document" "root_with_role_inside_wildcards_any_account" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::${var.account_id}:*role*"]
+    }
+  }
+}
+
+# Matches every principal in the account: the colon before the type is missing.
+data "aws_iam_policy_document" "root_with_account_prefix" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::111122223333*"]
     }
   }
 }
