@@ -1,11 +1,7 @@
 # Each resource here must fail exactly one custom check in .github/checkov.
 
-resource "aws_iam_role" "root_without_condition" {
-  name = "fail-root"
-  assume_role_policy = jsonencode({
-    Version   = "2012-10-17"
-    Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { AWS = "arn:aws:iam::111122223333:root" } }]
-  })
+variable "arn_prefix" {
+  type = string
 }
 
 variable "assume_flag" {
@@ -16,8 +12,12 @@ variable "principal_condition" {
   type = any
 }
 
-variable "account_id" {
-  type = string
+resource "aws_iam_role" "root_without_condition" {
+  name = "fail-root"
+  assume_role_policy = jsonencode({
+    Version   = "2012-10-17"
+    Statement = [{ Effect = "Allow", Action = "sts:AssumeRole", Principal = { AWS = "arn:aws:iam::111122223333:root" } }]
+  })
 }
 
 # An unresolved sibling block doesn't excuse a resolved role/*.
@@ -241,8 +241,8 @@ data "aws_iam_policy_document" "root_with_role_inside_wildcards" {
   }
 }
 
-# Matches every role, whichever account the variable holds.
-data "aws_iam_policy_document" "root_with_role_inside_wildcards_any_account" {
+# Matches every role, whatever ARN prefix the variable holds.
+data "aws_iam_policy_document" "root_with_role_inside_wildcards_any_prefix" {
   statement {
     actions = ["sts:AssumeRole"]
     principals {
@@ -252,12 +252,12 @@ data "aws_iam_policy_document" "root_with_role_inside_wildcards_any_account" {
     condition {
       test     = "ArnLike"
       variable = "aws:PrincipalArn"
-      values   = ["arn:aws:iam::${var.account_id}:*role*"]
+      values   = ["${var.arn_prefix}:*role*"]
     }
   }
 }
 
-# Matches every role in each account that starts with 1111.
+# Matches every role in each account that starts with 11 and ends with 22.
 data "aws_iam_policy_document" "root_with_partial_account_wildcard" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -268,7 +268,7 @@ data "aws_iam_policy_document" "root_with_partial_account_wildcard" {
     condition {
       test     = "ArnLike"
       variable = "aws:PrincipalArn"
-      values   = ["arn:aws:iam::1111*:*role*"]
+      values   = ["arn:aws:iam::11*22:*role*"]
     }
   }
 }
@@ -335,7 +335,7 @@ data "aws_iam_policy_document" "root_with_role_wildcard_and_dynamic_condition" {
   }
 }
 
-# Matches every principal in the account: the colon before the type is missing.
+# Matches every principal in each account that starts with 1111.
 data "aws_iam_policy_document" "root_with_account_prefix" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -346,7 +346,7 @@ data "aws_iam_policy_document" "root_with_account_prefix" {
     condition {
       test     = "StringLike"
       variable = "aws:PrincipalArn"
-      values   = ["arn:aws:iam::111122223333*"]
+      values   = ["arn:aws:iam::1111*"]
     }
   }
 }

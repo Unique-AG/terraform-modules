@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import fnmatch
 import re
 from typing import Any
 
@@ -38,19 +39,19 @@ def arn_parts(value: str) -> list[str]:
     return parts + [value[start:]]
 
 
-def matches_made_up_principal(value: str, parts: list[str], is_arn: bool) -> bool:
-    """Matches a role or user named `+` in an account its digits allow. IAM's `*` and `?` match any run
-    and any one character; a variable matches anything."""
-    partition = parts[1] if is_arn and len(parts) > 1 and not re.search(r"[*?$]", parts[1]) else "aws"
-    runs = re.findall(r"\d{1,12}", value)
-    accounts = {"123456789012"} | {r.ljust(12, "0") for r in runs} | {r.rjust(12, "0") for r in runs}
-    pattern = re.sub(r"\$\{[^}]*\}", "*", value)
-    regex = re.compile("".join(".*" if c == "*" else "." if c == "?" else re.escape(c) for c in pattern))
-    return any(
-        regex.fullmatch(f"arn:{partition}:iam::{account}:{kind}/+")
-        for account in accounts
-        for kind in ("role", "user")
-    )
+def matches_made_up_principal(value: str, parts: list[str], is_arn: bool, resource: str) -> bool:
+    """Matches a role or user named `+`: a full ARN by its resource, as wildcards before it only widen it;
+    anything else as a whole ARN in an account its digits allow, a variable matching anything."""
+    if is_arn and len(parts) > 5:
+        pattern, probes = resource, ["role/+", "user/+"]
+    else:
+        partition = parts[1] if is_arn and len(parts) > 1 and not re.search(r"[*?$]", parts[1]) else "aws"
+        runs = re.findall(r"\d{1,12}", value)
+        accounts = {"123456789012"} | {r.ljust(12, "0") for r in runs} | {r.rjust(12, "0") for r in runs}
+        pattern = re.sub(r"\$\{[^}]*\}", "*", value)
+        probes = [f"arn:{partition}:iam::{account}:{kind}/+" for account in accounts for kind in ("role", "user")]
+    regex = re.compile(fnmatch.translate(pattern.replace("[", "[[]")))  # IAM has no character classes
+    return any(regex.match(probe) for probe in probes)
 
 
 def names_no_one(value: str) -> bool:
@@ -61,7 +62,7 @@ def names_no_one(value: str) -> bool:
     resource = ":".join(parts[5:]) if is_arn and len(parts) > 5 else parts[-1]
     if (not is_arn and EXPRESSION.search(value)) or "${" in resource:
         return False
-    if matches_made_up_principal(value, parts, is_arn):
+    if matches_made_up_principal(value, parts, is_arn, resource):
         return True
     segments = resource.split("/")
     if len(segments) == 1:  # `*`, `*-*`, or the start of a type then wildcards, such as `role*`
@@ -76,6 +77,9 @@ def names_no_one(value: str) -> bool:
 
 # An operator checkov resolved; an unresolved one reaches the check as its expression, e.g. `var.op`.
 OPERATOR = re.compile(r"^[A-Za-z:]+$")
+
+# A condition key as IAM writes it, such as `aws:PrincipalTag/team`; anything else is an expression.
+KEY = re.compile(r"^[\w-]+:[\w/.-]+$")
 
 
 def matches(operator: Any) -> bool:
@@ -100,7 +104,7 @@ def names_principals(operator: Any, values: Any) -> bool:
 
 
 def test_and_key(condition: dict[str, Any]) -> tuple[str, str]:
-    return str(as_list(condition.get("test", [""]))[0]), str(as_list(condition.get("variable", [""]))[0])
+    return str(as_list(condition.get("test") or [""])[0]), str(as_list(condition.get("variable") or [""])[0])
 
 
 def is_assume(actions: Any) -> bool:
@@ -134,10 +138,11 @@ class RoleTrustNamesPrincipals(BaseResourceCheck):
                 for k, v in block.items()
                 if k.lower() == "aws:principalarn"
             ]
-            # An unresolved Condition, or block whose operator could name principals, passes unjudged,
+            # An unresolved Condition, or block or key whose operator could name principals, passes unjudged,
             # unless a resolved aws:PrincipalArn block judges the statement.
             unresolved = not isinstance(condition, dict) or any(
-                not isinstance(b, dict) and could_name(op) for op, b in blocks
+                could_name(op) and (not isinstance(b, dict) or any(not KEY.match(str(k)) for k in b))
+                for op, b in blocks
             )
             named = any(judged) or (not judged and unresolved)
             if roots and not named:
@@ -171,14 +176,19 @@ class PolicyDocumentTrustNamesPrincipals(BaseDataCheck):
                 test, key = test_and_key(c)
                 if key.lower() == "aws:principalarn":
                     merged.setdefault(test, []).extend(flatten(c.get("values", [])))
-                elif ":" not in key:  # unresolved, such as `var.key`
+                elif not KEY.match(key):
                     unresolved = unresolved or could_name(test)
             # A dynamic condition's values are unresolved, whatever they hold.
-            for d in as_list(statement.get("dynamic", [])):
-                for c in as_list((d.get("condition") or {}).get("content", [])) if isinstance(d, dict) else []:
-                    test, key = test_and_key(c) if isinstance(c, dict) else ("", "")
-                    if key.lower() == "aws:principalarn" or key and ":" not in key:
-                        unresolved = unresolved or could_name(test)
+            dynamic = [
+                c
+                for d in as_list(statement.get("dynamic", [])) if isinstance(d, dict)
+                for block in as_list(d.get("condition") or []) if isinstance(block, dict)
+                for c in as_list(block.get("content", [])) if isinstance(c, dict)
+            ]
+            for c in dynamic:
+                test, key = test_and_key(c)
+                if key.lower() == "aws:principalarn" or not KEY.match(key):
+                    unresolved = unresolved or could_name(test)
             judged = [names_principals(test, values) for test, values in merged.items()]
             named = any(judged) or (not judged and unresolved)
             if roots and not named:

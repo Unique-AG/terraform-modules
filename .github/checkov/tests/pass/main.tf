@@ -1,5 +1,33 @@
 # Each resource here must pass the custom checks in .github/checkov.
 
+variable "account_id" {
+  type = string
+}
+
+variable "condition_key" {
+  type = string
+}
+
+variable "condition_test" {
+  type = string
+}
+
+variable "principal_arns" {
+  type = list(string)
+}
+
+variable "principal_condition" {
+  type = any
+}
+
+variable "role_path" {
+  type = string
+}
+
+variable "use_principal_arn" {
+  type = bool
+}
+
 resource "aws_iam_role" "root_with_named_principals" {
   name = "pass-root-with-principal-arn"
   assume_role_policy = jsonencode({
@@ -66,18 +94,6 @@ data "aws_iam_policy_document" "root_with_role_and_path" {
 }
 
 # checkov can't resolve these, so the check can't judge them and passes them.
-variable "principal_arns" {
-  type = list(string)
-}
-
-variable "condition_test" {
-  type = string
-}
-
-variable "principal_condition" {
-  type = any
-}
-
 resource "aws_iam_role" "root_with_unresolved_principal_block" {
   name = "pass-root-unresolved-principal-block"
   assume_role_policy = jsonencode({
@@ -191,10 +207,6 @@ data "aws_iam_policy_document" "root_with_wrapped_splat_values" {
   }
 }
 
-variable "role_path" {
-  type = string
-}
-
 # checkov leaves an interpolation and a call unresolved, so a wildcard after either passes unjudged.
 data "aws_iam_policy_document" "root_with_unresolved_prefixes" {
   statement {
@@ -209,14 +221,6 @@ data "aws_iam_policy_document" "root_with_unresolved_prefixes" {
       values   = ["${var.role_path}/*", "${trimsuffix(aws_iam_role.deployers[0].arn, "-0")}/*"]
     }
   }
-}
-
-variable "condition_key" {
-  type = string
-}
-
-variable "account_id" {
-  type = string
 }
 
 data "aws_iam_policy_document" "root_with_dynamic_condition" {
@@ -237,6 +241,19 @@ data "aws_iam_policy_document" "root_with_dynamic_condition" {
   }
 }
 
+resource "aws_iam_role" "root_with_unresolved_condition_key" {
+  name = "pass-root-unresolved-condition-key"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { ArnLike = { (var.condition_key) = "arn:aws:iam::111122223333:role/deployer" } }
+    }]
+  })
+}
+
 data "aws_iam_policy_document" "root_with_unresolved_condition_key" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -247,6 +264,22 @@ data "aws_iam_policy_document" "root_with_unresolved_condition_key" {
     condition {
       test     = "ArnLike"
       variable = var.condition_key
+      values   = ["arn:aws:iam::111122223333:role/deployer"]
+    }
+  }
+}
+
+# checkov leaves a conditional key unresolved, colons and all.
+data "aws_iam_policy_document" "root_with_conditional_condition_key" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = var.use_principal_arn ? "aws:PrincipalArn" : "aws:SourceArn"
       values   = ["arn:aws:iam::111122223333:role/deployer"]
     }
   }
