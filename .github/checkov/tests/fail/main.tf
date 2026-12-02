@@ -26,6 +26,20 @@ resource "aws_iam_role" "root_with_role_wildcard_and_unresolved_block" {
   })
 }
 
+# An unresolved block that can't name principals doesn't stand in for aws:PrincipalArn.
+resource "aws_iam_role" "root_with_only_unresolved_bool" {
+  name = "fail-root-unresolved-bool"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { Bool = var.assume_flag }
+    }]
+  })
+}
+
 data "aws_iam_policy_document" "bare_account_id" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -223,6 +237,22 @@ data "aws_iam_policy_document" "root_with_wildcard_in_second_block" {
       test     = "ArnLike"
       variable = "aws:PrincipalArn"
       values   = ["arn:aws:iam::111122223333:role/*"]
+    }
+  }
+}
+
+# A dot is no expression: *.* matches every ARN that holds one, such as an SSO role's.
+data "aws_iam_policy_document" "root_with_dotted_wildcard" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:PrincipalArn"
+      values   = ["*.*"]
     }
   }
 }

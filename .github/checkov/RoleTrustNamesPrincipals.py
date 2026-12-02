@@ -11,9 +11,9 @@ from checkov.terraform.checks.resource.base_resource_check import BaseResourceCh
 # A bare account ID or any "...:root" ARN, including ones whose account is still a variable.
 ACCOUNT_ROOT = re.compile(r"^\d{12}$|:root$")
 
-# Terraform syntax outside an ARN: checkov left an expression unresolved, such as `aws_iam_role.a[*].arn`
-# or `tolist(...)` (3.3.16) and `${...}` (3.3.29). Such a value passes unjudged.
-EXPRESSION = re.compile(r"[.(\[$]")
+# A function call checkov left unresolved, such as `tolist(...)` or `trimsuffix(...)/*`, passes unjudged
+# like an interpolation (names_no_one). A wildcard such as `*.*` is no expression.
+EXPRESSION = re.compile(r"^[A-Za-z_][\w:]*\(")
 
 
 def as_list(value: Any) -> list[Any]:
@@ -61,17 +61,20 @@ def names_no_one(value: str) -> bool:
 OPERATOR = re.compile(r"^[A-Za-z:]+$")
 
 
+def matches(operator: Any) -> bool:
+    """An Equals or Like operator; a Not or Null operator names no principal."""
+    op = str(operator).lower()
+    return "not" not in op and ("equals" in op or "like" in op)
+
+
 def names_principals(operator: Any, values: Any) -> bool:
     """A matching operator whose values are all named. Values are OR'ed, so one role/* or user/*
-    admits every role or user in the account; a Not or Null operator names none either."""
+    admits every role or user in the account."""
     flat = flatten(values)
     # checkov resolves a variable it has no value for to [], and an empty list admits no one.
     if not flat or not OPERATOR.match(str(operator)):
         return True
-    op = str(operator).lower()
-    if "not" in op or not ("equals" in op or "like" in op):
-        return False
-    return not any(isinstance(v, str) and names_no_one(v) for v in flat)
+    return matches(operator) and not any(isinstance(v, str) and names_no_one(v) for v in flat)
 
 
 def is_assume(actions: Any) -> bool:
@@ -105,9 +108,11 @@ class RoleTrustNamesPrincipals(BaseResourceCheck):
                 for k, v in block.items()
                 if k.lower() == "aws:principalarn"
             ]
-            # A Condition or block checkov couldn't resolve to a map passes unjudged, unless a
-            # resolved aws:PrincipalArn block judges the statement.
-            unresolved = not isinstance(condition, dict) or any(not isinstance(b, dict) for _, b in blocks)
+            # An unresolved Condition, or block whose operator could name principals, passes unjudged,
+            # unless a resolved aws:PrincipalArn block judges the statement.
+            unresolved = not isinstance(condition, dict) or any(
+                not isinstance(b, dict) and (not OPERATOR.match(str(op)) or matches(op)) for op, b in blocks
+            )
             named = any(judged) or (not judged and unresolved)
             if roots and not named:
                 return CheckResult.FAILED

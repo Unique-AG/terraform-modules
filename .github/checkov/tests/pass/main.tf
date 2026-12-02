@@ -74,6 +74,36 @@ variable "condition_test" {
   type = string
 }
 
+variable "principal_condition" {
+  type = any
+}
+
+resource "aws_iam_role" "root_with_unresolved_principal_block" {
+  name = "pass-root-unresolved-principal-block"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { ArnLike = var.principal_condition }
+    }]
+  })
+}
+
+resource "aws_iam_role" "root_with_unresolved_operator" {
+  name = "pass-root-unresolved-operator"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { (var.condition_test) = var.principal_condition }
+    }]
+  })
+}
+
 data "aws_iam_policy_document" "root_with_unresolved_values" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -157,6 +187,26 @@ data "aws_iam_policy_document" "root_with_wrapped_splat_values" {
       test     = "ArnEquals"
       variable = "aws:PrincipalArn"
       values   = tolist(aws_iam_role.deployers[*].arn)
+    }
+  }
+}
+
+variable "role_path" {
+  type = string
+}
+
+# checkov leaves an interpolation and a call unresolved, so a wildcard after either passes unjudged.
+data "aws_iam_policy_document" "root_with_unresolved_prefixes" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = ["${var.role_path}/*", "${trimsuffix(aws_iam_role.deployers[0].arn, "-0")}/*"]
     }
   }
 }
