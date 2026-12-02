@@ -11,9 +11,8 @@ from checkov.terraform.checks.resource.base_resource_check import BaseResourceCh
 # A bare account ID or any "...:root" ARN, including ones whose account is still a variable.
 ACCOUNT_ROOT = re.compile(r"^\d{12}$|:root$")
 
-# A value that names no principal: anything, or any role or user, in an account (`*`, `role/*`,
-# `role/**`, `user/*`, `*/*`). The account part is an ID or an interpolation, which may hold a
-# colon; it stops at the first colon outside `${}`, as a role path may hold colons too.
+# A value that names no principal: anything, or any role or user in an account (`*`, `role/*`,
+# `role/**`, `user/*`, `*/*`). The account part (an ID or `${}`) ends at the first colon outside `${}`.
 WILDCARD_ONLY = re.compile(r"^[*?]+$|^arn:[^:]*:iam::(?:\$\{[^}]*\}|[^:$])*:(?:(?:role|user)/?)?[*?/]*$")
 
 
