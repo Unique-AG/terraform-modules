@@ -169,12 +169,12 @@ Every repository that holds this code has one required status check, the gatekee
 | Check | What it shows | Rules |
 | --- | --- | --- |
 | `terraform fmt -check` | The code is formatted | IAC-01 |
-| `terraform validate`, run against each environment's variables for a layer and against each example for a module | The code is valid with every set of inputs it's applied with | IAC-02, IAC-03, IAC-12 |
+| `terraform validate`, on each layer and on each example of a module | The configuration is valid: syntax, references and argument types | IAC-02, IAC-03, IAC-12 |
 | TFLint | Variables are typed, versions and module sources are pinned, and nothing declared goes unused | IAC-01, IAC-02, IAC-03 |
 | trivy and checkov, with the repository's custom checks | IAM, encryption and other configuration meet the rules | IAC-05, IAC-06 |
 | `terraform test` (modules) | Validations and each main path behave as intended | IAC-12 |
 | terraform-docs (modules) | Each module's README matches its inputs and outputs | IAC-03 |
-| A plan of every affected layer, posted on the pull request (layers) | What applying the change does | IAC-11, in review |
+| A plan of every affected layer with each environment's variables, posted on the pull request (layers) | What applying the change does, and that each environment's values pass the validations | IAC-03, IAC-11, in review |
 
 The scanners report to GitHub code scanning, and a new alert at high severity or above blocks the merge. Secret scanning with push protection runs on every repository (IAC-07).
 
