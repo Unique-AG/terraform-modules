@@ -15,6 +15,9 @@ ACCOUNT_ROOT = re.compile(r"^\d{12}$|:root$")
 # like an interpolation (names_no_one).
 EXPRESSION = re.compile(r"^[A-Za-z_][\w:]*\(")
 
+# checkov renders a variable, local or module output it can't resolve as bare text: `var.names`, `role/var.name`.
+REFERENCE = re.compile(r"(?:^|[/:])(?:var|local|module)\.[A-Za-z_]")
+
 
 def as_list(value: Any) -> list[Any]:
     return value if isinstance(value, list) else [value]
@@ -68,13 +71,23 @@ def matches_made_up_principal(value: str, parts: list[str], is_arn: bool, resour
     return any(glob_matches(pattern, cells) for cells in templates)
 
 
-def names_no_one(value: str) -> bool:
-    """Matches every role or user: it matches a made-up one, or has no letter or digit after the type.
-    An ARN's resource is everything after its fifth colon, since a role path may hold colons."""
+def arn_resource(value: str) -> tuple[list[str], bool, str]:
+    """Parts, whether it's an ARN, and the resource: everything after the fifth colon, as a role path may hold colons."""
     parts = arn_parts(value)
     is_arn = parts[0] == "arn"
-    resource = ":".join(parts[5:]) if is_arn and len(parts) > 5 else parts[-1]
-    if (not is_arn and EXPRESSION.search(value)) or "${" in resource:
+    return parts, is_arn, ":".join(parts[5:]) if is_arn and len(parts) > 5 else parts[-1]
+
+
+def is_unresolved(value: str) -> bool:
+    """A function call checkov left unresolved, or an interpolation or reference in the resource."""
+    _, is_arn, resource = arn_resource(value)
+    return (not is_arn and bool(EXPRESSION.search(value))) or "${" in resource or bool(REFERENCE.search(resource))
+
+
+def names_no_one(value: str) -> bool:
+    """Matches every role or user: it matches a made-up one, or has no letter or digit after the type."""
+    parts, is_arn, resource = arn_resource(value)
+    if is_unresolved(value):
         return False
     if matches_made_up_principal(value, parts, is_arn, resource):
         return True
@@ -107,14 +120,16 @@ def could_name(operator: Any) -> bool:
     return not OPERATOR.match(str(operator)) or matches(operator)
 
 
-def names_principals(operator: Any, values: Any) -> bool:
-    """A matching operator whose values are all named. Values are OR'ed, so one role/* or user/*
-    admits every role or user in the account."""
+def names_principals(operator: Any, values: Any) -> bool | None:
+    """Whether a matching operator's values all name principals, None if checkov left any unresolved.
+    Values are OR'ed, so one role/* or user/* admits every role or user in the account."""
     flat = flatten(values)
-    # checkov resolves a variable it has no value for to [], and an empty list admits no one.
+    # checkov resolves a variable it has no value for to [], so an empty list is unresolved too.
     if not flat or not OPERATOR.match(str(operator)):
-        return True
-    return matches(operator) and not any(isinstance(v, str) and names_no_one(v) for v in flat)
+        return None
+    if not matches(operator) or any(isinstance(v, str) and names_no_one(v) for v in flat):
+        return False
+    return None if any(isinstance(v, str) and is_unresolved(v) for v in flat) else True
 
 
 def test_and_key(condition: dict[str, Any]) -> tuple[str, str]:
@@ -145,16 +160,17 @@ class RoleTrustNamesPrincipals(BaseResourceCheck):
                 if isinstance(principal, dict) else []
             condition = statement.get("Condition") or {}
             blocks = list(condition.items()) if isinstance(condition, dict) else []
-            judged = [
+            results = [
                 names_principals(operator, v)
                 for operator, block in blocks
                 if isinstance(block, dict)
                 for k, v in block.items()
                 if k.lower() == "aws:principalarn"
             ]
-            # An unresolved Condition, or block or key whose operator could name principals, passes unjudged,
-            # unless a resolved aws:PrincipalArn block judges the statement.
-            unresolved = not isinstance(condition, dict) or any(
+            judged = [r for r in results if r is not None]
+            # An unresolved Condition, value, or block or key whose operator could name principals, passes
+            # unjudged, unless a resolved aws:PrincipalArn block judges the statement.
+            unresolved = None in results or not isinstance(condition, dict) or any(
                 could_name(op) and (not isinstance(b, dict) or any(not KEY.match(str(k)) for k in b))
                 for op, b in blocks
             )
@@ -189,7 +205,8 @@ class PolicyDocumentTrustNamesPrincipals(BaseDataCheck):
                     continue
                 test, key = test_and_key(c)
                 if key.lower() == "aws:principalarn":
-                    merged.setdefault(test, []).extend(flatten(c.get("values", [])))
+                    # A block checkov resolved to [] keeps the merged values unresolved.
+                    merged.setdefault(test, []).extend(flatten(c.get("values", [])) or ["${}"])
                 elif not KEY.match(key):
                     unresolved = unresolved or could_name(test)
             # A dynamic condition's values are unresolved, whatever they hold.
@@ -203,7 +220,9 @@ class PolicyDocumentTrustNamesPrincipals(BaseDataCheck):
                 test, key = test_and_key(c)
                 if key.lower() == "aws:principalarn" or not KEY.match(key):
                     unresolved = unresolved or could_name(test)
-            judged = [names_principals(test, values) for test, values in merged.items()]
+            results = [names_principals(test, values) for test, values in merged.items()]
+            judged = [r for r in results if r is not None]
+            unresolved = unresolved or None in results
             named = any(judged) or (not judged and unresolved)
             if roots and not named:
                 return CheckResult.FAILED

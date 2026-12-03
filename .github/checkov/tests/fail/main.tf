@@ -12,6 +12,14 @@ variable "principal_condition" {
   type = any
 }
 
+variable "extra_principals" {
+  type = list(string)
+}
+
+variable "extra_principal" {
+  type = string
+}
+
 resource "aws_iam_role" "root_without_condition" {
   name = "fail-root"
   assume_role_policy = jsonencode({
@@ -32,6 +40,106 @@ resource "aws_iam_role" "root_with_role_wildcard_and_unresolved_block" {
       Condition = { ArnLike = { "aws:PrincipalArn" = "arn:aws:iam::111122223333:role/*" }, StringEquals = var.principal_condition }
     }]
   })
+}
+
+# Nor does an unresolved aws:PrincipalArn value.
+resource "aws_iam_role" "root_with_role_wildcard_and_unresolved_value" {
+  name = "fail-root-role-wildcard-unresolved-value"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = {
+        ArnLike    = { "aws:PrincipalArn" = "arn:aws:iam::111122223333:role/*" }
+        StringLike = { "aws:PrincipalArn" = var.extra_principals }
+      }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "root_with_role_wildcard_and_unresolved_value" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::111122223333:role/*"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:PrincipalArn"
+      values   = var.extra_principals
+    }
+  }
+}
+
+# checkov renders an unresolved reference as bare text, such as `var.extra_principal`.
+resource "aws_iam_role" "root_with_role_wildcard_and_bare_reference" {
+  name = "fail-root-role-wildcard-bare-reference"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = {
+        ArnLike    = { "aws:PrincipalArn" = "arn:aws:iam::111122223333:role/*" }
+        StringLike = { "aws:PrincipalArn" = var.extra_principal }
+      }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "root_with_role_wildcard_and_bare_reference" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::111122223333:role/*"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:PrincipalArn"
+      values   = [var.extra_principal]
+    }
+  }
+}
+
+# A block checkov resolved to [] doesn't vanish when blocks with the same test merge.
+data "aws_iam_policy_document" "root_with_role_wildcard_and_empty_block" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::111122223333:role/*"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::111122223333:role/deploy"]
+    }
+    condition {
+      test     = "StringLike"
+      variable = "aws:PrincipalArn"
+      values   = var.extra_principals
+    }
+  }
 }
 
 # An unresolved block that can't name principals doesn't stand in for aws:PrincipalArn.
