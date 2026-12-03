@@ -66,6 +66,16 @@ if [ ${#modules[@]} -eq 0 ]; then
   exit 0
 fi
 
+# From the repository root, as trivy.sh, so findings match trivyignore.yaml's repo-relative paths.
+echo "::group::trivy"
+skip=(--skip-dirs /workdir/.github)
+for dir in modules/*/; do
+  [[ "$dir" == modules/aws-*/ ]] || skip+=(--skip-dirs "/workdir/${dir%/}")
+done
+in_docker "$TRIVY_IMAGE" config --quiet --ignorefile /workdir/.github/configs/trivyignore.yaml \
+  --severity HIGH,CRITICAL --exit-code 1 "${skip[@]}" /workdir
+echo "::endgroup::"
+
 for module in "${modules[@]}"; do
   module="${module%/}"
   echo "::group::${module}"
@@ -78,10 +88,6 @@ for module in "${modules[@]}"; do
 
   echo "TFLint"
   in_docker "$TFLINT_IMAGE" --chdir "$module" --config /workdir/.github/configs/tflint.hcl
-
-  echo "trivy"
-  in_docker "$TRIVY_IMAGE" config --quiet --ignorefile .github/configs/trivyignore.yaml \
-    --severity HIGH,CRITICAL --exit-code 1 "$module"
 
   # CKV_UQ_AWS_1 replaces CKV_AWS_61, as in the landing zone.
   echo "checkov"
