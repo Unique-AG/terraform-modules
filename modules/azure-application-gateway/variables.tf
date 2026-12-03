@@ -258,7 +258,8 @@ variable "ssl_policy" {
   validation {
     condition = (
       var.ssl_policy.min_protocol_version == null
-      || contains(["TLSv1_0", "TLSv1_1", "TLSv1_2", "TLSv1_3"], var.ssl_policy.min_protocol_version)
+      ? true
+      : contains(["TLSv1_0", "TLSv1_1", "TLSv1_2", "TLSv1_3"], var.ssl_policy.min_protocol_version)
     )
     error_message = "The ssl_policy.min_protocol_version must be 'TLSv1_0', 'TLSv1_1', 'TLSv1_2' or 'TLSv1_3'."
   }
