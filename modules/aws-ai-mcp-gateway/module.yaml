@@ -1,0 +1,7 @@
+name: aws-ai-mcp-gateway
+sources:
+  - https://github.com/Unique-AG/terraform-modules/tree/main/modules/aws-ai-mcp-gateway
+version: 1.0.0
+changes:
+  - kind: added
+    description: "The MCP gateway of an AI services account: an AgentCore gateway with a JWT authorizer for the installation's Zitadel, the approved tools as targets (Web Search first), rate limits per target and per user, and its logs under the account's keys."
