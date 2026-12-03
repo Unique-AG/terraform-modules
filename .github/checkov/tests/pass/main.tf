@@ -8,12 +8,20 @@ variable "condition_key" {
   type = string
 }
 
+variable "condition_keys" {
+  type = set(string)
+}
+
 variable "condition_namespace" {
   type = string
 }
 
 variable "condition_test" {
   type = string
+}
+
+variable "conditions" {
+  type = list(object({ variable = string, values = list(string) }))
 }
 
 variable "principal_arns" {
@@ -241,6 +249,55 @@ data "aws_iam_policy_document" "root_with_dynamic_condition" {
         variable = "aws:PrincipalArn"
         values   = [condition.value]
       }
+    }
+  }
+}
+
+# A key with no colon is an expression: a dynamic block's iterator, each.value.
+data "aws_iam_policy_document" "root_with_dynamic_condition_key" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    dynamic "condition" {
+      for_each = var.conditions
+      content {
+        test     = "ArnLike"
+        variable = condition.value.variable
+        values   = condition.value.values
+      }
+    }
+  }
+}
+
+resource "aws_iam_role" "root_with_each_value_key" {
+  for_each = var.condition_keys
+  name     = "pass-root-each-value-key-${each.key}"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { ArnLike = { (each.value) = "arn:aws:iam::111122223333:role/deployer" } }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "root_with_each_value_key" {
+  for_each = var.condition_keys
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = each.value
+      values   = ["arn:aws:iam::111122223333:role/deployer"]
     }
   }
 }

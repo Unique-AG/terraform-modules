@@ -114,6 +114,18 @@ def is_key(key: Any) -> bool:
     return bool(KEY.match(str(key))) and not REFERENCE.search(str(key))
 
 
+def may_name_principals(key: Any) -> bool:
+    """A key checkov left unresolved that could still be aws:PrincipalArn, its expressions matching anything (a key
+    with no colon is one): `${var.ns}:PrincipalArn` could, `aws:PrincipalTag/var.team` can't, whatever it holds."""
+    k = str(key)
+    if is_key(k):
+        return False
+    if ":" not in k or re.search(r"[()\[\]?\"']", k):
+        return True
+    pattern = re.sub(r"\$\{[^}]*\}|(?:^|(?<=[/:]))(?:var|local|module)\.[A-Za-z_][\w.-]*", "*", k)
+    return bool(re.search(r"[${}]", pattern)) or glob_matches(pattern.lower(), list("aws:principalarn"))
+
+
 def matches(operator: Any) -> bool:
     """An Equals or Like operator; a Not or Null operator names no principal."""
     op = str(operator).lower()
@@ -176,7 +188,7 @@ class RoleTrustNamesPrincipals(BaseResourceCheck):
             # An unresolved Condition, value, or block or key whose operator could name principals, passes
             # unjudged, unless a resolved aws:PrincipalArn block judges the statement.
             unresolved = None in results or not isinstance(condition, dict) or any(
-                could_name(op) and (not isinstance(b, dict) or any(not is_key(k) for k in b))
+                could_name(op) and (not isinstance(b, dict) or any(may_name_principals(k) for k in b))
                 for op, b in blocks
             )
             named = any(judged) or (not judged and unresolved)
@@ -212,7 +224,7 @@ class PolicyDocumentTrustNamesPrincipals(BaseDataCheck):
                 if key.lower() == "aws:principalarn":
                     # A block checkov resolved to [] keeps the merged values unresolved.
                     merged.setdefault(test, []).extend(flatten(c.get("values", [])) or ["${}"])
-                elif not is_key(key):
+                elif may_name_principals(key):
                     unresolved = unresolved or could_name(test)
             # A dynamic condition's values are unresolved, whatever they hold.
             dynamic = [
@@ -223,7 +235,7 @@ class PolicyDocumentTrustNamesPrincipals(BaseDataCheck):
             ]
             for c in dynamic:
                 test, key = test_and_key(c)
-                if key.lower() == "aws:principalarn" or not is_key(key):
+                if key.lower() == "aws:principalarn" or may_name_principals(key):
                     unresolved = unresolved or could_name(test)
             results = [names_principals(test, values) for test, values in merged.items()]
             judged = [r for r in results if r is not None]

@@ -16,6 +16,10 @@ variable "extra_principals" {
   type = list(string)
 }
 
+variable "tag_key" {
+  type = string
+}
+
 variable "extra_principal" {
   type = string
 }
@@ -195,6 +199,63 @@ data "aws_iam_policy_document" "root_with_oidc_tilde_key_only" {
     condition {
       test     = "StringEqualsIfExists"
       variable = "idp.example.com/~tenant:sub"
+      values   = ["deployer"]
+    }
+  }
+}
+
+# A key whose literal text rules out aws:PrincipalArn is judged, whatever a reference in it holds.
+resource "aws_iam_role" "root_with_reference_like_tag_key_only" {
+  name = "fail-root-reference-like-tag-key-only"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { StringEqualsIfExists = { "aws:PrincipalTag/var.team" = "deployer" } }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "root_with_reference_like_tag_key_only" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringEqualsIfExists"
+      variable = "aws:PrincipalTag/var.team"
+      values   = ["deployer"]
+    }
+  }
+}
+
+resource "aws_iam_role" "root_with_unresolved_tag_key_only" {
+  name = "fail-root-unresolved-tag-key-only"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { StringEqualsIfExists = { "aws:PrincipalTag/${var.tag_key}" = "deployer" } }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "root_with_unresolved_tag_key_only" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringEqualsIfExists"
+      variable = "aws:PrincipalTag/${var.tag_key}"
       values   = ["deployer"]
     }
   }
