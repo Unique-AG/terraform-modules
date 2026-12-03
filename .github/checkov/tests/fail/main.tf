@@ -24,6 +24,10 @@ variable "extra_principal" {
   type = string
 }
 
+variable "tag_keys" {
+  type = map(string)
+}
+
 resource "aws_iam_role" "root_without_condition" {
   name = "fail-root"
   assume_role_policy = jsonencode({
@@ -372,6 +376,64 @@ data "aws_iam_policy_document" "root_with_text_between_expressions_key_only" {
     condition {
       test     = "StringEqualsIfExists"
       variable = "${var.tag_key}:PrincipalTag/${lower(var.tag_key)}"
+      values   = ["deployer"]
+    }
+  }
+}
+
+# Each call matches only itself; a role renders this key as lower(...):PrincipalTag/upper(...).
+resource "aws_iam_role" "root_with_text_between_functions_key_only" {
+  name = "fail-root-text-between-functions-key-only"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { StringEqualsIfExists = { "${lower(var.tag_key)}:PrincipalTag/${upper(var.tag_key)}" = "deployer" } }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "root_with_text_between_functions_key_only" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringEqualsIfExists"
+      variable = "${lower(var.tag_key)}:PrincipalTag/${upper(var.tag_key)}"
+      values   = ["deployer"]
+    }
+  }
+}
+
+# So does each index, rendered in a role as var.tag_keys["ns"]:PrincipalTag/var.tag_keys["team"].
+resource "aws_iam_role" "root_with_text_between_indexes_key_only" {
+  name = "fail-root-text-between-indexes-key-only"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { StringEqualsIfExists = { "${var.tag_keys["ns"]}:PrincipalTag/${var.tag_keys["team"]}" = "deployer" } }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "root_with_text_between_indexes_key_only" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringEqualsIfExists"
+      variable = "${var.tag_keys["ns"]}:PrincipalTag/${var.tag_keys["team"]}"
       values   = ["deployer"]
     }
   }

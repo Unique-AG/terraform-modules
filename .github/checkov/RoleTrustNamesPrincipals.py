@@ -120,6 +120,9 @@ EXPRESSION_START = re.compile(
     r"\$\{|(?:^|(?<=[/:]))(?:var|local|module)\.|[A-Za-z_][\w.]*(?:::[A-Za-z_][\w.]*)*\(|[${}()\[\]?\"']"
 )
 
+# A call (`provider::ns::f(` too) or index holding no other; each matches anything, so fixed text between stays.
+INNER_SPAN = re.compile(r"(?:[A-Za-z_][\w.]*(?:::[A-Za-z_][\w.]*)*)?\([^()]*\)|\[[^\[\]]*\]")
+
 
 def may_name_principals(key: Any) -> bool:
     """A key checkov left unresolved that could still be aws:PrincipalArn, its expressions matching anything (a key
@@ -130,8 +133,10 @@ def may_name_principals(key: Any) -> bool:
     if ":" not in k and "${" not in k:
         return True
     pattern = re.sub(r"\$\{[^}]*\}|(?:^|(?<=[/:]))(?:var|local|module)\.[A-Za-z_][\w.-]*", "*", k)
+    while (spans := INNER_SPAN.sub("*", pattern)) != pattern:
+        pattern = spans
     ends = [m.end() for m in re.finditer(r"[${}()\[\]?\"']", pattern)]
-    if ends:  # syntax left over matches anything from its first start to its last character; fixed text stays
+    if ends:  # other syntax (a conditional) matches anything from its first start to its last character
         head, tail = pattern[: EXPRESSION_START.search(pattern).start()], pattern[ends[-1] :]
         pattern = ("" if re.search(r"\s", head) else head) + "*" + ("" if re.search(r"\s", tail) else tail)
     return glob_matches(pattern.lower(), list("aws:principalarn"))
