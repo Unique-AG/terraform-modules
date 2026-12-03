@@ -120,8 +120,9 @@ EXPRESSION_START = re.compile(
     r"\$\{|(?:^|(?<=[/:]))(?:var|local|module)\.|[A-Za-z_][\w.]*(?:::[A-Za-z_][\w.]*)*\(|[${}()\[\]?\"']"
 )
 
-# A call (`provider::ns::f(` too) or index holding no other; each matches anything, so fixed text between stays.
-INNER_SPAN = re.compile(r"(?:[A-Za-z_][\w.]*(?:::[A-Za-z_][\w.]*)*)?\([^()]*\)|\[[^\[\]]*\]")
+# An interpolation or object, a call (`provider::ns::f(` too), bare parentheses or an index holding no other;
+# each matches anything, so fixed text between them stays.
+INNER_SPAN = re.compile(r"\$?\{[^{}]*\}|(?:[A-Za-z_][\w.]*(?:::[A-Za-z_][\w.]*)*)?\([^()]*\)|\[[^\[\]]*\]")
 
 
 def may_name_principals(key: Any) -> bool:
@@ -132,7 +133,7 @@ def may_name_principals(key: Any) -> bool:
         return False
     if ":" not in k and "${" not in k:
         return True
-    pattern = re.sub(r"\$\{[^}]*\}|(?:^|(?<=[/:]))(?:var|local|module)\.[A-Za-z_][\w.-]*", "*", k)
+    pattern = re.sub(r"(?:^|(?<=[/:]))(?:var|local|module)\.[A-Za-z_][\w.-]*", "*", k)
     while (spans := INNER_SPAN.sub("*", pattern)) != pattern:
         pattern = spans
     ends = [m.end() for m in re.finditer(r"[${}()\[\]?\"']", pattern)]
