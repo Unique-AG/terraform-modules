@@ -8,6 +8,10 @@ variable "condition_key" {
   type = string
 }
 
+variable "condition_namespace" {
+  type = string
+}
+
 variable "condition_test" {
   type = string
 }
@@ -280,6 +284,22 @@ data "aws_iam_policy_document" "root_with_conditional_condition_key" {
     condition {
       test     = "ArnLike"
       variable = var.use_principal_arn ? "aws:PrincipalArn" : "aws:SourceArn"
+      values   = ["arn:aws:iam::111122223333:role/deployer"]
+    }
+  }
+}
+
+# An interpolation in a key's namespace leaves the key unresolved too.
+data "aws_iam_policy_document" "root_with_interpolated_key_namespace" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "${var.condition_namespace}:PrincipalArn"
       values   = ["arn:aws:iam::111122223333:role/deployer"]
     }
   }

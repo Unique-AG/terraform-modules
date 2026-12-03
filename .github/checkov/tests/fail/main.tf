@@ -171,6 +171,35 @@ data "aws_iam_policy_document" "root_with_oidc_key_only" {
   }
 }
 
+# Any character outside expression syntax may be in a key, such as `~` in an OIDC issuer's path.
+resource "aws_iam_role" "root_with_oidc_tilde_key_only" {
+  name = "fail-root-oidc-tilde-key-only"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { StringEqualsIfExists = { "idp.example.com/~tenant:sub" = "deployer" } }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "root_with_oidc_tilde_key_only" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringEqualsIfExists"
+      variable = "idp.example.com/~tenant:sub"
+      values   = ["deployer"]
+    }
+  }
+}
+
 # An unresolved block that can't name principals doesn't stand in for aws:PrincipalArn.
 resource "aws_iam_role" "root_with_only_unresolved_bool" {
   name = "fail-root-unresolved-bool"
