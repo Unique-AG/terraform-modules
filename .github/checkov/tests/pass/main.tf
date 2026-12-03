@@ -346,6 +346,35 @@ data "aws_iam_policy_document" "root_with_conditional_condition_key" {
   }
 }
 
+# A key that is a call as a whole could still be aws:PrincipalArn.
+resource "aws_iam_role" "root_with_function_condition_key" {
+  name = "pass-root-function-condition-key"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { ArnLike = { (lower(var.condition_key)) = "arn:aws:iam::111122223333:role/deployer" } }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "root_with_function_condition_key" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = lower(var.condition_key)
+      values   = ["arn:aws:iam::111122223333:role/deployer"]
+    }
+  }
+}
+
 # An interpolation in a key's namespace leaves the key unresolved too.
 data "aws_iam_policy_document" "root_with_interpolated_key_namespace" {
   statement {

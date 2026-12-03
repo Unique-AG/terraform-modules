@@ -114,16 +114,27 @@ def is_key(key: Any) -> bool:
     return bool(KEY.match(str(key))) and not REFERENCE.search(str(key))
 
 
+# Where an expression starts in a key: an interpolation, a bare reference, a call (`provider::ns::f(` too),
+# or other expression syntax.
+EXPRESSION_START = re.compile(
+    r"\$\{|(?:^|(?<=[/:]))(?:var|local|module)\.|[A-Za-z_][\w.]*(?:::[A-Za-z_][\w.]*)*\(|[${}()\[\]?\"']"
+)
+
+
 def may_name_principals(key: Any) -> bool:
     """A key checkov left unresolved that could still be aws:PrincipalArn, its expressions matching anything (a key
-    with no colon is one): `${var.ns}:PrincipalArn` could, `aws:PrincipalTag/var.team` can't, whatever it holds."""
+    with neither a colon nor `${` is one): `${var.ns}:PrincipalArn` could, `aws:PrincipalTag/${lower(var.k)}` can't."""
     k = str(key)
     if is_key(k):
         return False
-    if ":" not in k or re.search(r"[()\[\]?\"']", k):
+    if ":" not in k and "${" not in k:
         return True
     pattern = re.sub(r"\$\{[^}]*\}|(?:^|(?<=[/:]))(?:var|local|module)\.[A-Za-z_][\w.-]*", "*", k)
-    return bool(re.search(r"[${}]", pattern)) or glob_matches(pattern.lower(), list("aws:principalarn"))
+    ends = [m.end() for m in re.finditer(r"[${}()\[\]?\"']", pattern)]
+    if ends:  # syntax left over matches anything from its first start to its last character; fixed text stays
+        head, tail = pattern[: EXPRESSION_START.search(pattern).start()], pattern[ends[-1] :]
+        pattern = ("" if re.search(r"\s", head) else head) + "*" + ("" if re.search(r"\s", tail) else tail)
+    return glob_matches(pattern.lower(), list("aws:principalarn"))
 
 
 def matches(operator: Any) -> bool:

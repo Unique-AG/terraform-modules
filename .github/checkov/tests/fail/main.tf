@@ -261,6 +261,138 @@ data "aws_iam_policy_document" "root_with_unresolved_tag_key_only" {
   }
 }
 
+# A call inside the interpolation doesn't hide the key's fixed aws:PrincipalTag/ start.
+resource "aws_iam_role" "root_with_function_tag_key_only" {
+  name = "fail-root-function-tag-key-only"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { StringEqualsIfExists = { "aws:PrincipalTag/${lower(var.tag_key)}" = "deployer" } }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "root_with_function_tag_key_only" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringEqualsIfExists"
+      variable = "aws:PrincipalTag/${lower(var.tag_key)}"
+      values   = ["deployer"]
+    }
+  }
+}
+
+# A call after a fixed namespace doesn't hide it either; a role renders the call bare.
+resource "aws_iam_role" "root_with_namespace_function_key_only" {
+  name = "fail-root-namespace-function-key-only"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { StringEqualsIfExists = { "sts:${lower(var.tag_key)}" = "deployer" } }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "root_with_namespace_function_key_only" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringEqualsIfExists"
+      variable = "sts:${lower(var.tag_key)}"
+      values   = ["deployer"]
+    }
+  }
+}
+
+# Nor does a call before fixed text hide the text after it.
+resource "aws_iam_role" "root_with_function_namespace_tag_key_only" {
+  name = "fail-root-function-namespace-tag-key-only"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { StringEqualsIfExists = { "${lower(var.tag_key)}:PrincipalTag/team" = "deployer" } }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "root_with_function_namespace_tag_key_only" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringEqualsIfExists"
+      variable = "${lower(var.tag_key)}:PrincipalTag/team"
+      values   = ["deployer"]
+    }
+  }
+}
+
+# Fixed text between expressions stays too; a role renders this key as var.tag_key:PrincipalTag/lower(...).
+resource "aws_iam_role" "root_with_text_between_expressions_key_only" {
+  name = "fail-root-text-between-expressions-key-only"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { StringEqualsIfExists = { "${var.tag_key}:PrincipalTag/${lower(var.tag_key)}" = "deployer" } }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "root_with_text_between_expressions_key_only" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringEqualsIfExists"
+      variable = "${var.tag_key}:PrincipalTag/${lower(var.tag_key)}"
+      values   = ["deployer"]
+    }
+  }
+}
+
+# A document keeps the interpolation in a key with no colon, so its fixed end is judged.
+data "aws_iam_policy_document" "root_with_interpolated_colonless_key_only" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringEqualsIfExists"
+      variable = "${var.tag_key}team"
+      values   = ["deployer"]
+    }
+  }
+}
+
 # An unresolved block that can't name principals doesn't stand in for aws:PrincipalArn.
 resource "aws_iam_role" "root_with_only_unresolved_bool" {
   name = "fail-root-unresolved-bool"
