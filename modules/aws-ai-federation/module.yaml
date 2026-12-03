@@ -1,0 +1,7 @@
+name: aws-ai-federation
+sources:
+  - https://github.com/Unique-AG/terraform-modules/tree/main/modules/aws-ai-federation
+version: 1.0.0
+changes:
+  - kind: added
+    description: "Federation for an installation outside AWS: an OIDC provider for its cluster, a gateway role that invokes the account's application inference profiles and a search role for AgentCore Web Search, both bound to the installation's egress addresses, optionally under their own IAM path."
