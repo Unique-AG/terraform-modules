@@ -142,6 +142,35 @@ data "aws_iam_policy_document" "root_with_role_wildcard_and_empty_block" {
   }
 }
 
+# An OIDC provider's key is a resolved key, not an expression, even with slashes in its namespace.
+resource "aws_iam_role" "root_with_oidc_key_only" {
+  name = "fail-root-oidc-key-only"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = { StringEqualsIfExists = { "oidc.eks.us-east-1.amazonaws.com/id/EXAMPLE:sub" = "system:serviceaccount:ns:sa" } }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "root_with_oidc_key_only" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "StringEqualsIfExists"
+      variable = "oidc.eks.us-east-1.amazonaws.com/id/EXAMPLE:sub"
+      values   = ["system:serviceaccount:ns:sa"]
+    }
+  }
+}
+
 # An unresolved block that can't name principals doesn't stand in for aws:PrincipalArn.
 resource "aws_iam_role" "root_with_only_unresolved_bool" {
   name = "fail-root-unresolved-bool"

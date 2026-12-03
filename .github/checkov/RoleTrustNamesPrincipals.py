@@ -105,8 +105,9 @@ def names_no_one(value: str) -> bool:
 # An operator checkov resolved; an unresolved one reaches the check as its expression, e.g. `var.op`.
 OPERATOR = re.compile(r"^[A-Za-z:]+$")
 
-# A condition key in IAM's grammar, such as `aws:PrincipalTag/cost center:team`; anything else is an expression.
-KEY = re.compile(r"^[\w.-]+:[\w\s/.:=+@-]+$")
+# A condition key in IAM's grammar, such as `aws:PrincipalTag/cost center:team` or an OIDC provider's
+# `oidc.eks.<region>.amazonaws.com/id/<id>:sub`; anything else is an expression.
+KEY = re.compile(r"^[\w./-]+:[\w\s/.:=+@-]+$")
 
 
 def matches(operator: Any) -> bool:
