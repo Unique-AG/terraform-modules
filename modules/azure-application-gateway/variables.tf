@@ -227,10 +227,12 @@ variable "sku" {
 }
 
 variable "ssl_policy" {
-  description = "SSL policy configuration"
+  description = "SSL policy configuration. A 'Predefined' policy needs name. A 'Custom' or 'CustomV2' policy needs min_protocol_version and ignores name. Only 'CustomV2' supports min_protocol_version 'TLSv1_3'. Azure adds the TLS 1.3 cipher suites to a 'CustomV2' policy by default, so cipher_suites lists only the TLS 1.2 suites and can stay unset for 'TLSv1_3'."
   type = object({
-    name = string
-    type = string
+    name                 = optional(string)
+    type                 = string
+    min_protocol_version = optional(string)
+    cipher_suites        = optional(list(string))
   })
   default = {
     name = "AppGwSslPolicy20220101S"
@@ -239,8 +241,31 @@ variable "ssl_policy" {
   nullable = false
 
   validation {
-    condition     = contains(["Predefined", "Custom"], var.ssl_policy.type)
-    error_message = "The ssl_policy.type must be either 'Predefined' or 'Custom'."
+    condition     = contains(["Predefined", "Custom", "CustomV2"], var.ssl_policy.type)
+    error_message = "The ssl_policy.type must be 'Predefined', 'Custom' or 'CustomV2'."
+  }
+
+  validation {
+    condition     = var.ssl_policy.type != "Predefined" || var.ssl_policy.name != null
+    error_message = "A 'Predefined' ssl_policy needs ssl_policy.name."
+  }
+
+  validation {
+    condition     = var.ssl_policy.type == "Predefined" || var.ssl_policy.min_protocol_version != null
+    error_message = "A 'Custom' or 'CustomV2' ssl_policy needs ssl_policy.min_protocol_version."
+  }
+
+  validation {
+    condition = (
+      var.ssl_policy.min_protocol_version == null
+      || contains(["TLSv1_0", "TLSv1_1", "TLSv1_2", "TLSv1_3"], var.ssl_policy.min_protocol_version)
+    )
+    error_message = "The ssl_policy.min_protocol_version must be 'TLSv1_0', 'TLSv1_1', 'TLSv1_2' or 'TLSv1_3'."
+  }
+
+  validation {
+    condition     = var.ssl_policy.min_protocol_version != "TLSv1_3" || var.ssl_policy.type == "CustomV2"
+    error_message = "Only a 'CustomV2' ssl_policy supports min_protocol_version 'TLSv1_3'."
   }
 }
 
