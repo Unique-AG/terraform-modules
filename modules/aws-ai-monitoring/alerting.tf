@@ -1,6 +1,5 @@
-# The alarms, each in its Region and to its Region's alert topic. Errors and throttling must
-# last thresholds.sustained_periods periods of 5 minutes; a canary failure counts after two
-# runs in a row. A Critical alarm also tells the topic when it's back to OK.
+# Errors and throttling must last thresholds.sustained_periods periods of 5 minutes, and a
+# canary failure two runs in a row. A Critical alarm also tells the topic when it's back to OK.
 
 locals {
   quota_levels = {

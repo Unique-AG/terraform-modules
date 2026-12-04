@@ -1,10 +1,5 @@
-# The canary: a function in each source Region that a schedule per profile runs every 5
-# minutes. Each run calls the profile once with a fixed request and records Success (1 or 0)
-# and, on success, Latency in milliseconds, with the dimension Profile. It logs the outcome,
-# never the request or the answer.
-#
-# Its role is the account's second named invoker of models, besides the gateway role. A hard
-# spend limit never stops it, so the canary keeps testing while the limit holds.
+# The canary: a function in each source Region that each profile's schedule runs every 5
+# minutes. It logs each run's outcome, never the request or the answer.
 
 locals {
   canary_profile_arns = sort([for profile in values(local.profiles) : profile.arn])
@@ -144,9 +139,8 @@ resource "aws_lambda_function" "canary" {
   depends_on = [aws_iam_role_policy.canary]
 }
 
-# A failed, undelivered or late run isn't retried or kept: the next one comes in 5 minutes, and
-# a missing result counts as a failure. A run Lambda holds for over a minute is dropped, so it
-# can't report in a later period.
+# A run isn't retried or kept: the next comes in 5 minutes, and a missing result is a failure.
+# A run held over a minute is dropped, so it can't report in a later period.
 resource "aws_lambda_function_event_invoke_config" "canary" {
   for_each = local.canary_regions
 

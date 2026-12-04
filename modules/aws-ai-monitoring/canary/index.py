@@ -21,7 +21,7 @@ with open(CONFIG_PATH, encoding="utf-8") as config_file:
 PROMPT = "Reply with the single word: ok"
 
 # One attempt per run, so a failure is recorded rather than retried away, and an answer that
-# takes longer than the function's timeout is a failure.
+# takes longer than the 50-second read timeout is a failure.
 bedrock = boto3.client(
     "bedrock-runtime",
     config=Config(retries={"total_max_attempts": 1, "mode": "standard"}, connect_timeout=5, read_timeout=50),

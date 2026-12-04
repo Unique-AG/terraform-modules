@@ -1,9 +1,5 @@
-# Monitoring of an AI services account, in each source Region: a canary that calls each
-# application inference profile every 5 minutes, and alarms on Amazon Bedrock, the watched
-# quotas, AgentCore Web Search and the MCP gateways. Once for the account: the dashboard.
-#
-# Every alarm goes to its Region's alert topic. Its description starts with its severity:
-# Critical or Warning. A Critical alarm also reports when it's back to OK.
+# Monitoring of an AI services account. Every alarm goes to its Region's alert topic, and its
+# description starts with its severity: Critical or Warning.
 
 data "aws_caller_identity" "current" {}
 
