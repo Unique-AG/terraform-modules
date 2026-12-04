@@ -1,15 +1,5 @@
-# The base of an AI services account in one Region: a KMS key for each purpose and the
-# account's alert topic. Later layers use the keys and publish to the topic; they don't
-# change them.
-#
-# - data: client content: model invocation bodies over 100 KB and binary data in S3, and the
-#   MCP gateway's data.
-# - logs: log groups, the model invocation log group among them.
-# - alerts: the alert topic.
-#
-# Each key policy lets IAM policies in this account grant the key's use, so a role in a
-# later layer gets its key permissions from its own policy. AWS services that use a key
-# for themselves are named in the key policy.
+# The base of an AI services account in one Region: a KMS key for each purpose and the alert
+# topic. Each key policy lets IAM policies in this account grant the key's use.
 
 data "aws_caller_identity" "current" {}
 
