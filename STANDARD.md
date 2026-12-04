@@ -38,7 +38,7 @@ An input with no value that is right for every caller is required. Don't give it
 
 Expose a module's behaviour as a validated variable instead of hard-coding it inside the module. Use the name other modules already use for the same value, not a synonym.
 
-**Checked by:** the gate (TFLint `terraform_typed_variables`, `terraform_documented_variables`), the plan (each environment's values pass the validations) and review (validations and defaults).
+**Checked by:** the gate (TFLint `terraform_typed_variables`, and `terraform_documented_variables` for modules), the plan (each environment's values pass the validations) and review (validations, defaults, and descriptions in layers).
 
 ### IAC-04 No hard-coded accounts or Regions
 
@@ -170,7 +170,7 @@ Every repository that holds this code has one required status check, the gatekee
 | --- | --- | --- |
 | `terraform fmt -check` | The code is formatted | IAC-01 |
 | `terraform validate`, on each layer and on each example of a module | The configuration is valid: syntax, references and argument types | IAC-12 |
-| TFLint | Variables are typed and documented, versions and module sources are pinned, and nothing declared goes unused | IAC-01, IAC-02, IAC-03 |
+| TFLint | Variables are typed (and, in modules, documented), versions and module sources are pinned, and nothing declared goes unused | IAC-01, IAC-02, IAC-03 |
 | trivy and checkov, with the repository's custom checks | IAM, encryption and other configuration meet the rules | IAC-05, IAC-06 |
 | `terraform test` (modules) | Validations and each main path behave as intended | IAC-12 |
 | terraform-docs (modules) | Each module's README matches its inputs and outputs | IAC-01 |
