@@ -1,7 +1,7 @@
 variable "regions" {
   description = <<-EOT
     What to watch in each source Region, keyed by Region.
-    - name_prefix starts the names of the Region's canary, schedules, alarms and trail.
+    - name_prefix starts the names of the Region's canary, schedules and alarms.
     - alert_topic_arn and logs_key_arn are the foundation's topic and logs key in that Region.
     - profiles are the ai layer's application inference profiles, keyed by a short name. Each gets a canary every 5
       minutes and Bedrock alarms. metric_model_id is the ModelId under which Amazon Bedrock publishes the profile's
