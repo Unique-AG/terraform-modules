@@ -1,4 +1,4 @@
-# AgentCore data events, every call to the MCP gateways and Web Search, to the central store in
+# AgentCore data events, the calls to the MCP gateways and Web Search, to the central store in
 # the same Region, for an account whose organisation trail records management events.
 
 resource "aws_cloudtrail" "data_events" {

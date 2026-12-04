@@ -4,6 +4,6 @@ sources:
 version: 1.0.0-rc.2
 changes:
   - kind: added
-    description: "A trail per Region of the AgentCore data events, every call to the MCP gateways and to Web Search, to a central store, with log file validation (`regions.*.data_events`)."
+    description: "A trail per Region of the AgentCore data events, every call to the MCP gateways and every authenticated call to Web Search, to a central store, with log file validation (`regions.*.data_events`)."
   - kind: added
     description: "An optional Slack channel for every Region's alert topic, through Amazon Q Developer in chat applications, whose role and guardrail allow alarm reads and charts only (`slack`)."
