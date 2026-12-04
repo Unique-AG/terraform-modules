@@ -12,8 +12,8 @@ locals {
   partition  = data.aws_partition.current.partition
   region     = data.aws_region.current.region
 
-  # A gateway's ID is its name, a hyphen and ten characters, so this matches only this
-  # gateway, before it exists.
+  # A gateway's ID is its name, a hyphen and ten characters, so this names the gateway before it
+  # exists. It also matches a gateway whose name extends this one after a hyphen.
   gateway_arn_pattern = "arn:${local.partition}:bedrock-agentcore:${local.region}:${local.account_id}:gateway/${var.name}-*"
 
   # AWS fixes the ARN of the Web Search tool, owned by the account "aws".

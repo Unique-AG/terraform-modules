@@ -2,14 +2,14 @@
 
 The MCP gateway of an AI services account: an Amazon Bedrock AgentCore gateway through which MCP Hub, in an installation outside AWS, gives the installation's users the approved tools. It is the account's `gateways` layer.
 
-MCP Hub calls the gateway with the user's token from the installation's Zitadel. The gateway's JWT authorizer reads Zitadel's discovery document and accepts only tokens for the allowed clients (MCP Hub's), and for the allowed audiences when they're given. The installation holds no AWS credential for the gateway, so its controls are the authorizer, the approved targets and the rate limits.
+MCP Hub calls the gateway with the user's token from the installation's Zitadel. The gateway's JWT authorizer reads Zitadel's discovery document and accepts only tokens for the allowed clients (MCP Hub's), and for the allowed audiences when they're given. The installation holds no AWS credential for the gateway, so its controls are the authorizer and the approved targets, and the rate limits cap the load.
 
 The module creates:
 
 - the **gateway**, encrypted with the foundation's data key;
 - a **target** for each approved tool. Today the module authorises only the AgentCore Web Search connector (`web-search`); a new kind of tool is a new release of this module, once the tool is approved;
 - the gateway's **service role**, which AgentCore assumes for this gateway only. It may invoke the gateway, call each target's service (Web Search on the AWS tool in the gateway's Region), and use the data key only through AgentCore and only for this gateway. Its permissions are in one inline policy, so a Budgets action's Deny stays attached;
-- **rate limits**, below the AWS quotas: requests per minute and connections per second for each target, and for each user by the token's `sub` claim;
+- **rate limits**, below the AWS quotas: requests per minute and connections per second for each target, and for each user by the token's `sub` claim, each user with their own bucket. Rate limits fail open, as AWS documents, so they cap load rather than access;
 - **application logs** through CloudWatch's log delivery, to a log group under `/aws/vendedlogs/` encrypted with the logs key and kept 90 days by default, as they hold request and response bodies. A policy on the log group lets only log delivery for this account write to it.
 
 ## Using it in a layer
@@ -23,7 +23,6 @@ The module creates:
 
 ## Not checked before the first apply
 
-- Whether the per-user limit's wildcard entry gives each user the rate, as AWS describes dimension buckets, or one bucket for all users. The first load test shows it.
 - Whether CloudWatch's log delivery accepts the policy on the log group, or adds its own account-wide policy as well.
 - Whether Zitadel's access tokens for MCP Hub's client are JWTs that carry the `client_id` claim the authorizer checks, and whether MCP Hub's OAuth discovery completes against the gateway. The first test shows it.
 
@@ -42,14 +41,14 @@ Each is written at the resource with `#checkov:skip`, and needs a security code 
 |------|---------|
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.12 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 6.63 |
-| <a name="requirement_awscc"></a> [awscc](#requirement\_awscc) | ~> 1.0 |
+| <a name="requirement_awscc"></a> [awscc](#requirement\_awscc) | ~> 1.97 |
 
 ## Providers
 
 | Name | Version |
 |------|---------|
 | <a name="provider_aws"></a> [aws](#provider\_aws) | ~> 6.63 |
-| <a name="provider_awscc"></a> [awscc](#provider\_awscc) | ~> 1.0 |
+| <a name="provider_awscc"></a> [awscc](#provider\_awscc) | ~> 1.97 |
 
 ## Modules
 

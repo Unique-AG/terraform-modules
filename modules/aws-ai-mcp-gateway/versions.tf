@@ -9,7 +9,7 @@ terraform {
     # The gateway's rate limits exist only through Cloud Control.
     awscc = {
       source  = "hashicorp/awscc"
-      version = "~> 1.0"
+      version = "~> 1.97"
     }
   }
 }

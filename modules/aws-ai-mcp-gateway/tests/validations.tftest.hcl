@@ -262,3 +262,21 @@ run "retention_rejects_a_period_cloudwatch_lacks" {
 
   expect_failures = [var.logs]
 }
+
+run "name_rejects_more_than_48_letters_or_digits" {
+  command = plan
+
+  variables {
+    name = "abcdefghij-abcdefghij-abcdefghij-abcdefghij-abcdefghi"
+  }
+
+  expect_failures = [var.name]
+}
+
+run "name_accepts_48_letters_or_digits_with_hyphens" {
+  command = plan
+
+  variables {
+    name = "abcdefghij-abcdefghij-abcdefghij-abcdefghij-abcdefgh"
+  }
+}

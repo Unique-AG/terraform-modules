@@ -3,8 +3,8 @@ variable "name" {
   type        = string
 
   validation {
-    condition     = length(var.name) <= 100 && can(regex("^[0-9a-z]+(-[0-9a-z]+)*$", var.name))
-    error_message = "name must be at most 100 lowercase letters or digits, in groups joined by single hyphens."
+    condition     = length(replace(var.name, "-", "")) <= 48 && can(regex("^[0-9a-z]+(-[0-9a-z]+)*$", var.name))
+    error_message = "name must be at most 48 lowercase letters or digits, in groups joined by single hyphens."
   }
 }
 
