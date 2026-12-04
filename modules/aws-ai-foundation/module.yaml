@@ -1,0 +1,7 @@
+name: aws-ai-foundation
+sources:
+  - https://github.com/Unique-AG/terraform-modules/tree/main/modules/aws-ai-foundation
+version: 1.0.0-rc.1
+changes:
+  - kind: added
+    description: "The base of an AI services account in one Region: KMS keys for client content, operational logs and alerts, and the account's encrypted alert topic for CloudWatch alarms and AWS Budgets."
