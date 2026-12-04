@@ -94,9 +94,13 @@ for module in "${modules[@]}"; do
   in_docker "$CHECKOV_IMAGE" -d "$module" --framework terraform --quiet --compact \
     --external-checks-dir .github/checkov --skip-check CKV_AWS_61
 
+  # IAC-12: tests run without cloud credentials, so a local run can't apply anything either.
   echo "terraform test"
   terraform -chdir="$module" init -backend=false -input=false
-  terraform -chdir="$module" test
+  env -i PATH="$PATH" HOME="$HOME" ${TF_DATA_DIR:+TF_DATA_DIR="$TF_DATA_DIR"} \
+    ${TF_CLI_CONFIG_FILE:+TF_CLI_CONFIG_FILE="$TF_CLI_CONFIG_FILE"} \
+    AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null \
+    AWS_EC2_METADATA_DISABLED=true terraform -chdir="$module" test
 
   echo "::endgroup::"
 done
