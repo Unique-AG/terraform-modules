@@ -2,7 +2,7 @@
 
 We rely on you to test your changes sufficiently (GitHub Actions will ensure you did).
 
-AWS modules follow the [infrastructure as code standard](./STANDARD.md), which says which rules the checks enforce and which ones review covers.
+AWS modules follow the [AWS infrastructure as code standard](./AWS-STANDARD.md), which says which rules the checks enforce and which ones review covers.
 
 ## Pull Requests
 

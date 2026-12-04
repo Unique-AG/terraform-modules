@@ -1,6 +1,6 @@
-# Infrastructure as code standard
+# AWS infrastructure as code standard
 
-This standard sets the rules for the Terraform code that defines Unique's AWS estate. That code is the AWS modules in this repository and every layer in the landing zone that calls them. It builds on two guides and adds Unique's own rules:
+This standard sets the rules for the Terraform code that defines Unique's AWS estate. That code is the AWS modules in this repository and every layer in the landing zone that calls them. A layer here is a Terraform root configuration, not one of DESIGN.md's identity, perimeter and workloads areas. It builds on two guides and adds Unique's own rules:
 
 - [HashiCorp's Terraform style guide](https://developer.hashicorp.com/terraform/language/style) covers layout, naming and formatting.
 - [AWS Prescriptive Guidance: best practices for the Terraform AWS provider](https://docs.aws.amazon.com/prescriptive-guidance/latest/terraform-aws-provider-best-practices/introduction.html) covers security, structure and the AWS provider.
@@ -21,7 +21,7 @@ Format with `terraform fmt` and follow the style guide. Put each module in its o
 
 Every module and layer sets `required_version`, and gives a version constraint for each provider in `required_providers`. A layer commits its `.terraform.lock.hcl`.
 
-A layer calls a module from this repository at a release: the full commit SHA its release tag points to (`?ref=<sha>`), since a tag can be moved and a SHA can't. A comment directly above the `source` line names the release, with its fields in this order, so update automation can raise the pin, for example `# renovate: datasource=github-tags depName=aws-naming packageName=unique-ag/terraform-modules currentValue=1.0.0`. A layer never calls a module by branch, by a commit that isn't a release, or as a copy kept in another repository. A module never declares a `provider` block; its caller passes the providers in.
+A layer calls a module from this repository at a release: the full commit SHA its release tag points to (`?ref=<sha>`), since a tag can be moved and a SHA can't. A comment directly above the `source` line names the release, with its fields in this order, so update automation can raise the pin, for example `# renovate: datasource=github-tags depName=aws-naming packageName=unique-ag/terraform-modules currentValue=1.0.0`. A layer never calls a module by branch, by a commit that isn't a release, or as a copy kept in another repository. A module never declares a `provider` block; its caller passes the providers in ([low coupling](./DESIGN.md#low-coupling-high-cohesion)).
 
 **Checked by:** the gate (TFLint `terraform_required_version`, `terraform_required_providers`, `terraform_module_pinned_source`) and review (the SHA is the one the named release's tag points to).
 
@@ -34,7 +34,7 @@ Every variable has a type and a description. Add a `validation` block for every 
 - a range
 - a rule between fields
 
-An input with no value that is right for every caller is required. Don't give it a placeholder default such as `000000000000`, a default Region or `unspecified`.
+An input with no value that is right for every caller is required, as [explicitness](./DESIGN.md#explicitness) asks. Don't give it a placeholder default such as `000000000000`, a default Region or `unspecified`.
 
 Expose a module's behaviour as a validated variable instead of hard-coding it inside the module. Use the name other modules already use for the same value, not a synonym.
 
@@ -112,7 +112,7 @@ A module returns as outputs every ID, ARN and name its callers need. Callers nev
 
 ### IAC-09 Names and tags
 
-Resource names and the required tags come from the naming module. Set the required tags once, in the provider's `default_tags`, and not again on each resource.
+Resource names and the required tags come from the naming module, not from random values ([explicitness](./DESIGN.md#explicitness)). Set the required tags once, in the provider's `default_tags`, and not again on each resource.
 
 Some resources make up one capability, such as a role, its policies and the stack set that creates it. Take their names from one shared local, so they carry the same stem.
 

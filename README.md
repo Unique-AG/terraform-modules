@@ -17,7 +17,7 @@ module "module_name" {
 ## Design
 Before using any module, you should get familiar with the [design principles](./DESIGN.md) of this repository as well as the _glossary_ in there.
 
-The AWS modules, and the Terraform that calls them, follow the [infrastructure as code standard](./STANDARD.md).
+The AWS modules, and the Terraform that calls them, also follow the [AWS infrastructure as code standard](./AWS-STANDARD.md): rules for versions, inputs, IAM, encryption, secrets, names and tags, lifecycle and tests, and how each one is checked.
 
 ## Examples
 
