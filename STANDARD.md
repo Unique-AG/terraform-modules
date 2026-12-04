@@ -64,7 +64,7 @@ Define every IAM role, policy and permission set in code, next to what it grants
 
 A trust policy names its principals. Don't create IAM users or access keys: people sign in through IAM Identity Center, and pipelines federate through OIDC.
 
-**Checked by:** the gate (the checkov and trivy IAM checks, plus the repository's custom checks, such as one that trust policies name their principals) and review. CODEOWNERS names narrower owners for IAM, resource and key policies.
+**Checked by:** the gate (the checkov and trivy IAM checks, plus the repository's custom checks, such as one that trust policies name their principals) and review.
 
 ### IAC-06 Encryption by default
 
@@ -158,7 +158,7 @@ Write a scanner exception at the narrowest scope the scanner supports, in its ow
 - the compensating control
 - when to revisit it
 
-A security code owner approves each exception. The same applies to a rule here that a layer can't meet.
+A code owner who isn't the author approves each exception. The same applies to a rule here that a layer can't meet.
 
 ## How the rules are checked
 
@@ -180,7 +180,7 @@ The scanners report to GitHub code scanning, and a new alert at high severity or
 
 ### Review
 
-A code owner who isn't the author approves every change, and approves again after any new push. CODEOWNERS names narrower owners for workflows, identity, and IAM, resource and key policies.
+A code owner who isn't the author approves every change, and approves again after any new push.
 
 Before approving, the reviewer reads the plan and checks the rules the gate can't check:
 
