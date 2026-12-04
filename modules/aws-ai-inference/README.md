@@ -20,7 +20,7 @@ Once for the account:
 - Stop the gateway, search and MCP gateway roles, never the canary's, so monitoring keeps running while the limit holds. Their own permissions must stay in inline policies, and no layer may manage their attached policies exclusively, or the next apply removes the Deny.
 - Apply this layer once the roles in `budget.stop_role_arns` exist, or add the MCP gateway's role after the gateways layer is applied.
 - The account's Atlantis apply role must be allowed to write the two roles and the Deny policy, to pass the Budgets role, and to set the permissions boundary if the account requires one.
-- A quota request above the current value opens a case with AWS. A quota already at or above the request keeps its value, and lowering a request never lowers a quota. If AWS grants less than asked, or denies it, lower `expected_peak` to match the granted value; otherwise each apply asks again.
+- A quota request above the current value opens a case with AWS. A quota already at or above the request keeps its value, and lowering a request never lowers a quota. If AWS grants less than asked, or denies it, lower `expected_peak` until 1.5 times it, rounded up, is no more than the granted value, such as 100 for a grant of 150; otherwise each apply asks again.
 
 ## Not checked before the first apply
 
