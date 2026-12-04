@@ -227,7 +227,7 @@ variable "sku" {
 }
 
 variable "ssl_policy" {
-  description = "SSL policy configuration. A 'Predefined' policy needs name. A 'Custom' or 'CustomV2' policy needs min_protocol_version and ignores name. Only 'CustomV2' supports min_protocol_version 'TLSv1_3'. Azure adds the TLS 1.3 cipher suites to a 'CustomV2' policy by default, so cipher_suites lists only the TLS 1.2 suites and can stay unset for 'TLSv1_3'."
+  description = "SSL policy configuration. A 'Predefined' policy needs name. A 'Custom' or 'CustomV2' policy needs min_protocol_version ('TLSv1_2' or 'TLSv1_3', the module does not allow TLS 1.0 and TLS 1.1) and ignores name. Only 'CustomV2' supports min_protocol_version 'TLSv1_3'. Azure adds the TLS 1.3 cipher suites to a 'CustomV2' policy by default, so cipher_suites lists only the TLS 1.2 suites and can stay unset for 'TLSv1_3'."
   type = object({
     name                 = optional(string)
     type                 = string
@@ -259,9 +259,9 @@ variable "ssl_policy" {
     condition = (
       var.ssl_policy.min_protocol_version == null
       ? true
-      : contains(["TLSv1_0", "TLSv1_1", "TLSv1_2", "TLSv1_3"], var.ssl_policy.min_protocol_version)
+      : contains(["TLSv1_2", "TLSv1_3"], var.ssl_policy.min_protocol_version)
     )
-    error_message = "The ssl_policy.min_protocol_version must be 'TLSv1_0', 'TLSv1_1', 'TLSv1_2' or 'TLSv1_3'."
+    error_message = "The ssl_policy.min_protocol_version must be 'TLSv1_2' or 'TLSv1_3'. The module does not allow TLS 1.0 and TLS 1.1."
   }
 
   validation {
