@@ -29,7 +29,7 @@ Once for the account:
 
 ## Scanner exceptions
 
-Each is written at the resource with `#checkov:skip`, and needs a security code owner's approval (STANDARD.md, Exceptions).
+Each is written at the resource with `#checkov:skip`, and needs the approval of a code owner who isn't the author (AWS-STANDARD.md, Exceptions).
 
 | Rule | Resources | Reason | Compensating control | Revisit |
 |---|---|---|---|---|
