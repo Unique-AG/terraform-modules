@@ -56,11 +56,13 @@ Some values are fixed by AWS, such as the Region a global service runs in or the
 
 ### IAC-05 Least-privilege IAM in code
 
-Define every IAM role, policy and permission set in code, next to what it grants access to. The same applies to every resource policy and key policy. In each policy:
+Define every IAM role, policy and permission set in code, next to what it grants access to. The same applies to every resource policy and key policy. In each statement that allows access:
 
 - Name the actions. Don't use a `*` or `service:*` action, except in a key policy's administration statement.
-- Scope resources to ARNs.
+- Scope resources to ARNs. An action that doesn't support resource-level permissions, such as `ec2:DescribeInstances`, takes `*` with the conditions it supports. In a key policy or a secret's resource policy, the resource is `*`, which means that key or secret.
 - Add the conditions the service supports. A statement for a service principal needs `aws:SourceAccount` or `aws:SourceArn` where the service sends them, so the service can't be used as a confused deputy; where it doesn't, use the control its documentation gives.
+
+A statement that denies, such as the TLS-only deny in IAC-06, may use `*` for actions and resources, since it can only take access away.
 
 A trust policy names its principals. Don't create IAM users or access keys: people sign in through IAM Identity Center, and pipelines federate through OIDC.
 
@@ -132,7 +134,7 @@ A rename or move uses a `moved` block, so the plan shows a move instead of a rep
 
 Look objects up by exact name with a singular data source. Never turn a failed lookup into a default value that drives `count` or `for_each`.
 
-**Checked by:** review of the code (`prevent_destroy`) and of the plan posted on the pull request (moves, not replacements).
+**Checked by:** review of the code (`prevent_destroy`) and of the plan posted on the pull request (moves, not replacements, and no protected resource deleted with its block).
 
 ### IAC-12 Tests for every module
 
