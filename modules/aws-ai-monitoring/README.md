@@ -10,7 +10,7 @@ The module creates, in each source Region it's given:
 - **alarms on quotas**: Warning at 80% and Critical at 95% of the quota's current value, with usage taken as the sum per minute of the quota's metrics (per second for a quota counted per second);
 - **alarms on AgentCore Web Search**, where `web_search` is set: server errors and throttles (Critical) and average latency (Warning);
 - **alarms on each MCP gateway**: server errors and throttles (Critical), and requests rejected by the authorizer or as invalid above `thresholds.gateway_rejections` in 5 minutes (Warning);
-- where `data_events` is set, a **trail of the AgentCore data events**, every call to the MCP gateways and to Web Search with its caller, to the central store in that Region, with log file validation.
+- where `data_events` is set, a **trail of the AgentCore data events**, every call to the MCP gateways and every authenticated call to Web Search, with its caller, to the central store in that Region, with log file validation.
 
 Every alarm goes to its Region's alert topic, and its description starts with its severity. A Critical alarm also tells the topic when it's back to OK; a Warning notifies only when it fires. Once for the account:
 
@@ -46,7 +46,7 @@ Each is written at the resource, with `#checkov:skip` or `#trivy:ignore`, and ne
 | `CKV_AWS_117` (in a VPC) | `aws_lambda_function.canary` | The account has no VPC. The canary calls the public Amazon Bedrock endpoint, as the installation does, so it tests the same path. | The role may call only the watched profiles, under the account's permissions boundary. | If the account gets a VPC with Amazon Bedrock endpoints. |
 | `CKV_AWS_272` (code signing) | `aws_lambda_function.canary` | The code is this module's source, packaged at plan and reviewed with the module. | The function changes only through the layer's reviewed plan and apply. | If the canary's code comes from outside the module. |
 | `CKV_AWS_67` (trail in every Region) | `aws_cloudtrail.data_events` | Each trail records the data events of its own Region, one trail per source Region. | The caller's organisation trail records management events in every Region, as "Using it in a layer" asks. | If data events are needed from other Regions. |
-| `CKV_AWS_252` (delivery notifications) | `aws_cloudtrail.data_events` | Nothing consumes a notification of each delivered file. | Log file validation proves each delivered file complete and unchanged. | If a consumer of deliveries is added. |
+| `CKV_AWS_252` (delivery notifications) | `aws_cloudtrail.data_events` | Nothing consumes a notification of each delivered file. | Log file validation delivers digest files, with which `aws cloudtrail validate-logs` proves each delivered file complete and unchanged. | If a consumer of deliveries is added. |
 | `CKV2_AWS_10` (copy in CloudWatch Logs) | `aws_cloudtrail.data_events` | The data events are kept in the central store for audit and investigation; nothing alarms on them in the account. | The gateways' and Web Search's metrics, with their alarms, cover operations. | If an alarm on data events is needed. |
 
 <!-- BEGIN_TF_DOCS -->
