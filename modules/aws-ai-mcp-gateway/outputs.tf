@@ -24,7 +24,7 @@ output "service_role_name" {
 }
 
 output "log_group_arn" {
-  description = "ARN of the gateway's log group, for the daily log delivery check"
+  description = "ARN of the gateway's log group"
   value       = aws_cloudwatch_log_group.gateway.arn
 }
 

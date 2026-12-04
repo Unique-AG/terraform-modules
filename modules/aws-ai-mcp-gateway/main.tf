@@ -1,10 +1,5 @@
-# The MCP gateway of an AI services account: MCP Hub calls it with a user's
-# token from the installation's Zitadel, which the gateway's JWT authorizer checks. The
-# installation holds no AWS credential for it. The gateway offers only the approved tools,
-# limits each tool and each user, and logs to the account under its keys.
-#
-# The gateway sits in the provider's Region, which must offer every target, such as Web
-# Search. The awscc provider must be configured for the same Region.
+# The gateway sits in the provider's Region, which must offer every target, such as Web Search.
+# The awscc provider must be configured for the same Region.
 
 data "aws_caller_identity" "current" {}
 

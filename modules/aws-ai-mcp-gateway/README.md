@@ -33,22 +33,22 @@ Each is written at the resource with `#checkov:skip`, and needs a security code 
 
 | Rule | Resources | Reason | Compensating control | Revisit |
 |---|---|---|---|---|
-| `CKV_AWS_338` (log groups keep a year) | `aws_cloudwatch_log_group.gateway` | The gateway's logs hold request and response bodies, and logs that can hold content are kept 90 days. | Retention is set in code and checked daily; a daily check reports gateway log delivery that is off and gateway configuration that differs from code. | When the period for logs with content changes. |
+| `CKV_AWS_338` (log groups keep a year) | `aws_cloudwatch_log_group.gateway` | The gateway's logs hold request and response bodies, and logs that can hold content are kept 90 days. | Retention is set in code, by `logs.retention_in_days`. | When the period for logs with content changes. |
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
 
 | Name | Version |
 |------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | ~> 1.10 |
-| <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 6.0 |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.12 |
+| <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 6.63 |
 | <a name="requirement_awscc"></a> [awscc](#requirement\_awscc) | ~> 1.0 |
 
 ## Providers
 
 | Name | Version |
 |------|---------|
-| <a name="provider_aws"></a> [aws](#provider\_aws) | ~> 6.0 |
+| <a name="provider_aws"></a> [aws](#provider\_aws) | ~> 6.63 |
 | <a name="provider_awscc"></a> [awscc](#provider\_awscc) | ~> 1.0 |
 
 ## Modules
@@ -95,7 +95,7 @@ No modules.
 | <a name="output_gateway_arn"></a> [gateway\_arn](#output\_gateway\_arn) | ARN of the MCP gateway |
 | <a name="output_gateway_id"></a> [gateway\_id](#output\_gateway\_id) | ID of the MCP gateway, for its metrics and alarms |
 | <a name="output_gateway_url"></a> [gateway\_url](#output\_gateway\_url) | URL of the MCP gateway, for MCP Hub's server entry and node-chat's MCP\_ALLOWED\_ENDPOINTS |
-| <a name="output_log_group_arn"></a> [log\_group\_arn](#output\_log\_group\_arn) | ARN of the gateway's log group, for the daily log delivery check |
+| <a name="output_log_group_arn"></a> [log\_group\_arn](#output\_log\_group\_arn) | ARN of the gateway's log group |
 | <a name="output_service_role_arn"></a> [service\_role\_arn](#output\_service\_role\_arn) | ARN of the gateway's service role, for a hard spend limit's stop\_role\_arns |
 | <a name="output_service_role_name"></a> [service\_role\_name](#output\_service\_role\_name) | Name of the gateway's service role |
 | <a name="output_target_ids"></a> [target\_ids](#output\_target\_ids) | ID of each target, by target name |

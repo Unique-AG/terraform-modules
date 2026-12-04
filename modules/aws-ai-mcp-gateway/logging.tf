@@ -1,6 +1,4 @@
-# The gateway's application logs, request and response bodies among them, go through
-# CloudWatch's log delivery to a log group under the logs key, kept for the period set for
-# logs that can hold content.
+# Application logs, request and response bodies among them, through CloudWatch's log delivery.
 
 resource "aws_cloudwatch_log_group" "gateway" {
   #checkov:skip=CKV_AWS_338: logs with content are kept 90 days, not a year; see the README's exceptions
