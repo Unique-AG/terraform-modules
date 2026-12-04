@@ -70,7 +70,7 @@ A trust policy names its principals. Don't create IAM users or access keys: peop
 
 Every resource that stores data is encrypted from creation with a customer managed KMS key for its purpose: data, secrets, logs, metrics or state. Define each key in code, with rotation on and its key policy in code (IAC-05).
 
-Traffic to a resource uses TLS only. Where the service supports a resource policy, add one that denies any request without `aws:SecureTransport`.
+Traffic to a resource uses TLS only. Where the service supports a resource policy, add one that denies requests whose `aws:SecureTransport` is `false` (a `Bool` condition, not `BoolIfExists` or `Null`: AWS services calling on your behalf may omit the key, and their requests must still pass).
 
 A module turns encryption on by default, and either takes the key as an input or creates it. It has no input that turns encryption off.
 
