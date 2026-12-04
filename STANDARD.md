@@ -129,7 +129,7 @@ CloudFormation never manages a resource Terraform does. No `local-exec` provisio
 
 ### IAC-11 Safe lifecycle
 
-Resources that hold data or identity set `prevent_destroy`. These include accounts, KMS keys, buckets that hold data, log groups and databases.
+Accounts and resources that hold data set `prevent_destroy`: KMS keys, buckets that hold data, log groups and databases.
 
 A rename or move uses a `moved` block, so the plan shows a move instead of a replacement. To adopt an existing resource, use an `import` block, and remove the block once it's applied.
 
