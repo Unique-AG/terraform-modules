@@ -16,7 +16,7 @@ locals {
         name            = name
         name_prefix     = config.name_prefix
         alert_topic_arn = config.alert_topic_arn
-        metric_model_id = coalesce(profile.metric_model_id, profile.arn)
+        metric_model_id = coalesce(profile.metric_model_id, split("/", profile.arn)[1])
       })
     }
   ]...)

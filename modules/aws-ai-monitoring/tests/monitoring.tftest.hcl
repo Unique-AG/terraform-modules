@@ -57,7 +57,7 @@ variables {
           usage = [{
             namespace   = "AWS/Bedrock"
             metric_name = "EstimatedTPMQuotaUsage"
-            dimensions  = { ModelId = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh" }
+            dimensions  = { ModelId = "abcd1234efgh" }
           }]
         }
         web-search-requests = {
@@ -228,10 +228,10 @@ run "bedrock_alarms_per_profile" {
 
   assert {
     condition = (
-      [for query in aws_cloudwatch_metric_alarm.bedrock_server_errors["us-east-1/nova-pro"].metric_query : query.metric[0].dimensions["ModelId"] if query.id == "invocations"][0] == "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh" &&
+      [for query in aws_cloudwatch_metric_alarm.bedrock_server_errors["us-east-1/nova-pro"].metric_query : query.metric[0].dimensions["ModelId"] if query.id == "invocations"][0] == "abcd1234efgh" &&
       [for query in aws_cloudwatch_metric_alarm.bedrock_server_errors["us-east-1/titan-embed"].metric_query : query.metric[0].dimensions["ModelId"] if query.id == "errors"][0] == "amazon.titan-embed-text-v2:0"
     )
-    error_message = "Bedrock metrics should be read under the profile's ARN unless metric_model_id is set."
+    error_message = "Bedrock metrics should be read under the profile's ID unless metric_model_id is set."
   }
 
   assert {

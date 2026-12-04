@@ -36,7 +36,7 @@ module "monitoring" {
           usage = [{
             namespace   = "AWS/Bedrock"
             metric_name = "EstimatedTPMQuotaUsage"
-            dimensions  = { ModelId = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh" }
+            dimensions  = { ModelId = "abcd1234efgh" }
           }]
         }
       }
@@ -57,6 +57,6 @@ module "monitoring" {
 }
 
 output "canary_role_arn" {
-  description = "The canary's role, for the daily check of model invokers"
+  description = "The canary's role"
   value       = module.monitoring.canary_role_arn
 }

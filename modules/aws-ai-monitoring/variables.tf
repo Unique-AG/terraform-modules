@@ -5,7 +5,7 @@ variable "regions" {
     - alert_topic_arn and logs_key_arn are the foundation's topic and logs key in that Region.
     - profiles are the ai layer's application inference profiles, keyed by a short name. Each gets a canary every 5
       minutes and Bedrock alarms. metric_model_id is the ModelId under which Amazon Bedrock publishes the profile's
-      metrics (default: the profile's ARN). request_body, if set, is the InvokeModel body the canary sends, for a model
+      metrics (default: the profile's ID, the last part of its ARN). request_body, if set, is the InvokeModel body the canary sends, for a model
       without Converse such as an embedding model; otherwise the canary sends a fixed prompt through Converse.
       latency_target_ms is the latency above which the canary and the Bedrock latency alarm warn.
     - quotas are watched at 80% (Warning) and 95% (Critical) of their current value: the service and quota code, the
