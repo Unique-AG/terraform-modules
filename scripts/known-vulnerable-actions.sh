@@ -33,11 +33,15 @@ if ! printf '%s\n' 'name: fixture' 'on: pull_request' 'permissions: {}' 'jobs:' 
 fi
 
 # Every workflow and action git tracks or would add, also those a .gitignore pattern matches.
+list=$(mktemp)
+trap 'rm -f "$list"' EXIT
+git ls-files -z --cached --others --exclude-standard -- ':(glob).github/workflows/*.yml' \
+  ':(glob).github/workflows/*.yaml' ':(glob)**/action.yml' ':(glob)**/action.yaml' >"$list"
 inputs=()
-while IFS= read -r f; do
+while IFS= read -r -d '' f; do
   if [ -e "$f" ]; then inputs+=("$f"); fi
-done < <(git ls-files --cached --others --exclude-standard -- ':(glob).github/workflows/*.yml' \
-  ':(glob).github/workflows/*.yaml' ':(glob)**/action.yml' ':(glob)**/action.yaml')
+done <"$list"
+[ ${#inputs[@]} -gt 0 ] || { echo "::error::no workflows or actions found to scan"; exit 1; }
 results=$(scan "${inputs[@]}")
 jq -r '.[] | select(.ident == "known-vulnerable-actions") | .locations[]
   | select(.symbolic.kind == "Primary")
