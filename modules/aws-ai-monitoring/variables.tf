@@ -1,0 +1,197 @@
+variable "regions" {
+  description = <<-EOT
+    What to watch in each source Region, keyed by Region.
+    - name_prefix starts the names of the Region's canary, schedules and alarms.
+    - alert_topic_arn and logs_key_arn are the foundation's topic and logs key in that Region.
+    - profiles are the ai layer's application inference profiles, keyed by a short name. Each gets a canary every 5
+      minutes and Bedrock alarms. metric_model_id is the ModelId under which Amazon Bedrock publishes the profile's
+      metrics (default: the profile's ID, the last part of its ARN). request_body, if set, is the InvokeModel body the canary sends, for a model
+      without Converse such as an embedding model; otherwise the canary sends a fixed prompt through Converse.
+      latency_target_ms is the latency above which the canary and the Bedrock latency alarm warn.
+    - quotas are watched at 80% (Warning) and 95% (Critical) of their current value: the service and quota code, the
+      unit the quota counts per (minute or second), and the metrics whose sum per minute is its usage.
+    - gateways are the MCP gateways' ARNs, keyed by a short name.
+    - web_search turns on the alarms on Web Search calls, with the latency above which they warn.
+  EOT
+  type = map(object({
+    name_prefix     = string
+    alert_topic_arn = string
+    logs_key_arn    = string
+    profiles = optional(map(object({
+      arn               = string
+      metric_model_id   = optional(string)
+      request_body      = optional(string)
+      latency_target_ms = number
+    })), {})
+    quotas = optional(map(object({
+      service_code = string
+      quota_code   = string
+      per          = optional(string, "minute")
+      usage = list(object({
+        namespace   = string
+        metric_name = string
+        dimensions  = map(string)
+      }))
+    })), {})
+    gateways = optional(map(string), {})
+    web_search = optional(object({
+      latency_target_ms = number
+    }))
+  }))
+
+  validation {
+    condition     = length(var.regions) > 0 && alltrue([for region in keys(var.regions) : can(regex("^[a-z]{2}(-[a-z]+)+-[0-9]$", region))])
+    error_message = "regions must name at least one Region, keyed by its code, such as us-east-1."
+  }
+
+  validation {
+    condition     = alltrue([for config in values(var.regions) : can(regex("^[a-z0-9]+(-[a-z0-9]+)*$", config.name_prefix)) && length(config.name_prefix) <= 50])
+    error_message = "Each name_prefix must be at most 50 lowercase letters or digits, in groups joined by single hyphens."
+  }
+
+  validation {
+    condition = alltrue([
+      for region, config in var.regions :
+      can(regex("^arn:aws[a-z-]*:sns:${region}:[0-9]{12}:[A-Za-z0-9_-]{1,256}$", config.alert_topic_arn)) &&
+      can(regex("^arn:aws[a-z-]*:kms:${region}:[0-9]{12}:key/[a-f0-9-]{36}$", config.logs_key_arn))
+    ])
+    error_message = "Each Region's alert_topic_arn must be an SNS topic ARN and its logs_key_arn a KMS key ARN (not an alias), both in that Region."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for region, config in var.regions : [
+        for name, profile in config.profiles :
+        can(regex("^[a-z0-9]+(-[a-z0-9]+)*$", name)) && length("${config.name_prefix}-canary-${name}") <= 64 &&
+        can(regex("^arn:aws[a-z-]*:bedrock:${region}:[0-9]{12}:application-inference-profile/[a-z0-9]+$", profile.arn))
+      ]
+    ]))
+    error_message = "Each profile needs a short lowercase name that keeps name_prefix-canary-name within 64 characters, and the ARN of an application inference profile in its Region."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for config in values(var.regions) : [
+        for profile in values(config.profiles) :
+        (profile.request_body == null || can(jsondecode(profile.request_body))) &&
+        profile.latency_target_ms >= 1 && floor(profile.latency_target_ms) == profile.latency_target_ms
+      ]
+    ]))
+    error_message = "Each profile's request_body must be JSON if set, and its latency_target_ms a whole number of at least 1."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for config in values(var.regions) : [
+        for name, quota in config.quotas :
+        can(regex("^[a-z0-9]+(-[a-z0-9]+)*$", name)) && can(regex("^[a-z0-9-]{1,63}$", quota.service_code)) &&
+        can(regex("^L-[0-9A-F]{8}$", quota.quota_code)) && contains(["minute", "second"], quota.per) && length(quota.usage) > 0
+      ]
+    ]))
+    error_message = "Each quota needs a short lowercase name, a service code, a quota code such as L-1234ABCD, per minute or second, and at least one usage metric."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for region, config in var.regions : [
+        for name, arn in config.gateways :
+        can(regex("^[a-z0-9]+(-[a-z0-9]+)*$", name)) && can(regex("^arn:aws[a-z-]*:bedrock-agentcore:${region}:[0-9]{12}:gateway/[0-9a-z-]+$", arn))
+      ]
+    ]))
+    error_message = "Each gateway needs a short lowercase name and the ARN of an AgentCore gateway in its Region."
+  }
+
+  validation {
+    condition = alltrue([
+      for config in values(var.regions) :
+      config.web_search == null || try(config.web_search.latency_target_ms >= 1 && floor(config.web_search.latency_target_ms) == config.web_search.latency_target_ms, false)
+    ])
+    error_message = "Each web_search latency_target_ms must be a whole number of at least 1."
+  }
+}
+
+variable "canary" {
+  description = <<-EOT
+    The canary's role, the second named invoker of the account's models; the CloudWatch namespace its metrics go
+    to; and how long its log groups keep the outcome of each run (90 days, the period for application logs, by default).
+  EOT
+  type = object({
+    role_name         = string
+    metric_namespace  = optional(string, "AIServices/Canary")
+    retention_in_days = optional(number, 90)
+  })
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9+=,.@_-]{1,64}$", var.canary.role_name))
+    error_message = "canary.role_name must be 1 to 64 letters, digits or + = , . @ _ -."
+  }
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9._/#:-]{1,255}$", var.canary.metric_namespace)) && !startswith(var.canary.metric_namespace, "AWS/")
+    error_message = "canary.metric_namespace must be a custom CloudWatch namespace, not one starting with AWS/."
+  }
+
+  validation {
+    condition     = contains([1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653], var.canary.retention_in_days)
+    error_message = "canary.retention_in_days must be a period CloudWatch Logs offers, such as 90."
+  }
+}
+
+variable "thresholds" {
+  description = <<-EOT
+    Alarm thresholds, besides each profile's latency target and the quotas' fixed 80% and 95%: the Bedrock server-error
+    rate in percent (Critical); how many 5-minute periods an error or throttling must last to count as sustained; the
+    AgentCore server errors or throttles per 5 minutes that count (Critical); and the requests per 5 minutes a gateway may
+    reject, at its authorizer or as invalid, before it warns.
+  EOT
+  type = object({
+    bedrock_server_error_percent = optional(number, 5)
+    sustained_periods            = optional(number, 3)
+    agentcore_errors             = optional(number, 1)
+    gateway_rejections           = optional(number, 50)
+  })
+  default  = {}
+  nullable = false
+
+  validation {
+    condition = (
+      var.thresholds.bedrock_server_error_percent > 0 && var.thresholds.bedrock_server_error_percent <= 100 &&
+      var.thresholds.sustained_periods >= 1 && var.thresholds.sustained_periods <= 12 && floor(var.thresholds.sustained_periods) == var.thresholds.sustained_periods &&
+      var.thresholds.agentcore_errors >= 1 && var.thresholds.gateway_rejections >= 1
+    )
+    error_message = "thresholds: the error percent must be above 0 and at most 100, sustained_periods a whole number from 1 to 12, and the counts at least 1."
+  }
+}
+
+variable "role_path" {
+  description = "IAM path for the roles and the policy this module creates. An account may put its AI roles and policies under their own path."
+  type        = string
+  default     = "/"
+  nullable    = false
+
+  validation {
+    condition     = length(var.role_path) <= 512 && can(regex("^/([A-Za-z0-9+=,.@_-]+/)*$", var.role_path))
+    error_message = "role_path must start and end with a slash, such as / or /ai/, and hold at most 512 characters."
+  }
+}
+
+variable "permissions_boundary_arn" {
+  description = "Permissions boundary for the roles, or null for none. The account's apply role may require one on every role it writes."
+  type        = string
+  nullable    = true
+
+  validation {
+    condition     = var.permissions_boundary_arn == null || can(regex("^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$", var.permissions_boundary_arn))
+    error_message = "permissions_boundary_arn must be an IAM policy ARN or null."
+  }
+}
+
+variable "dashboard_name" {
+  description = "Name of the account's CloudWatch dashboard, which the operators read through their read-only access."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_-]{1,255}$", var.dashboard_name))
+    error_message = "dashboard_name must be 1 to 255 letters, digits, underscores or hyphens."
+  }
+}
