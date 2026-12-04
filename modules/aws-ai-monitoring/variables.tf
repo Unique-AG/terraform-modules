@@ -13,7 +13,7 @@ variable "regions" {
     - gateways are the MCP gateways' ARNs, keyed by a short name.
     - web_search turns on the alarms on Web Search calls, with the latency above which they warn.
     - data_events, if set, is the trail of the Region's AgentCore data events to the central store in that Region: the
-      trail's name, the store's bucket and the store's key.
+      trail's name, the store's bucket and the store key's ARN, not an alias.
   EOT
   type = map(object({
     name_prefix     = string
@@ -122,11 +122,11 @@ variable "regions" {
       config.data_events == null || try(
         can(regex("^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$", config.data_events.trail_name)) &&
         can(regex("^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$", config.data_events.bucket_name)) &&
-        can(regex("^arn:aws[a-z-]*:kms:${region}:[0-9]{12}:(key/[a-f0-9-]{36}|alias/[A-Za-z0-9/_-]+)$", config.data_events.kms_key_arn)),
+        can(regex("^arn:aws[a-z-]*:kms:${region}:[0-9]{12}:key/(mrk-[a-f0-9]{32}|[a-f0-9-]{36})$", config.data_events.kms_key_arn)),
         false
       )
     ])
-    error_message = "Each data_events needs a trail name, the store's bucket name, and the store key's ARN (key or alias) in that Region."
+    error_message = "Each data_events needs a trail name, the store's bucket name, and the store key's ARN (not an alias) in that Region."
   }
 }
 

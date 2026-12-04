@@ -1,5 +1,5 @@
 # AgentCore data events, every call to the MCP gateways and Web Search, to the central store in
-# the same Region. The organisation trail records management events; data events are off there.
+# the same Region, for an account whose organisation trail records management events.
 
 resource "aws_cloudtrail" "data_events" {
   #checkov:skip=CKV_AWS_67: one trail per source Region, for its data events only; see the README's exceptions
