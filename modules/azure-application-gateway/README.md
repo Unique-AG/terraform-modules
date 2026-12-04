@@ -77,6 +77,27 @@ See [`examples/private-only/`](./examples/private-only/) for a working Terraform
 
 Existing records stay in their original table after switching destination type. Query both old and new tables during the retention overlap.
 
+## SSL policy
+
+`ssl_policy` sets the TLS versions and cipher suites that the gateway accepts from clients. The default is the predefined policy `AppGwSslPolicy20220101S` (TLS 1.2 minimum, TLS 1.3 offered).
+
+To accept only TLS 1.3, use a `CustomV2` policy:
+
+```hcl
+module "application_gateway" {
+  source = "path/to/module"
+
+  # ... other configuration ...
+
+  ssl_policy = {
+    type                 = "CustomV2"
+    min_protocol_version = "TLSv1_3"
+  }
+}
+```
+
+The module accepts only `TLSv1_2` and `TLSv1_3` as `min_protocol_version`. The policy applies to all listeners of the gateway. Clients that support only TLS 1.2 can no longer connect. The policy does not change the connection from the gateway to the backend.
+
 ### Frontend modes
 
 | Mode | `public_frontend_ip_configuration` | `private_frontend_ip_configuration` | Use case |
@@ -142,7 +163,7 @@ No modules.
 | <a name="input_public_frontend_ip_configuration"></a> [public\_frontend\_ip\_configuration](#input\_public\_frontend\_ip\_configuration) | Configuration for the frontend\_ip\_configuration that leverages a public IP address.<br/><br/>Set to `null` to deploy a **private-only** Application Gateway. Requires the subscription to have `Microsoft.Network/EnableApplicationGatewayNetworkIsolation` registered, Standard\_v2 or WAF\_v2 SKU, the AppGW subnet delegated to `Microsoft.Network/applicationGateways`, and a `private_frontend_ip_configuration`. See examples/private-only/README.md for prerequisites. | <pre>object({<br/>    explicit_name           = optional(string)<br/>    ip_address_resource_id  = string<br/>    is_active_http_listener = optional(bool, true)<br/>  })</pre> | `null` | no |
 | <a name="input_resource_group"></a> [resource\_group](#input\_resource\_group) | The resource group to deploy the gateway to. | <pre>object({<br/>    name     = string<br/>    location = string<br/>  })</pre> | n/a | yes |
 | <a name="input_sku"></a> [sku](#input\_sku) | The SKU of the gateway | <pre>object({<br/>    name = string<br/>    tier = string<br/>  })</pre> | <pre>{<br/>  "name": "Standard_v2",<br/>  "tier": "Standard_v2"<br/>}</pre> | no |
-| <a name="input_ssl_policy"></a> [ssl\_policy](#input\_ssl\_policy) | SSL policy configuration | <pre>object({<br/>    name = string<br/>    type = string<br/>  })</pre> | <pre>{<br/>  "name": "AppGwSslPolicy20220101S",<br/>  "type": "Predefined"<br/>}</pre> | no |
+| <a name="input_ssl_policy"></a> [ssl\_policy](#input\_ssl\_policy) | SSL policy configuration. A 'Predefined' policy needs name. A 'Custom' or 'CustomV2' policy needs min\_protocol\_version ('TLSv1\_2' or 'TLSv1\_3', the module does not allow TLS 1.0 and TLS 1.1) and ignores name. Only 'CustomV2' supports min\_protocol\_version 'TLSv1\_3'. Azure adds the TLS 1.3 cipher suites to a 'CustomV2' policy by default, so cipher\_suites lists only the TLS 1.2 suites and can stay unset for 'TLSv1\_3'. | <pre>object({<br/>    name                 = optional(string)<br/>    type                 = string<br/>    min_protocol_version = optional(string)<br/>    cipher_suites        = optional(list(string))<br/>  })</pre> | <pre>{<br/>  "name": "AppGwSslPolicy20220101S",<br/>  "type": "Predefined"<br/>}</pre> | no |
 | <a name="input_tags"></a> [tags](#input\_tags) | Tags to apply to resources. | `map(string)` | n/a | yes |
 | <a name="input_trusted_root_certificates"></a> [trusted\_root\_certificates](#input\_trusted\_root\_certificates) | Configuration for trusted root certificates (e.g., for private CAs). Each certificate will be uploaded to the Application Gateway and can be referenced in backend HTTP settings. | <pre>list(object({<br/>    name             = string<br/>    certificate_path = string<br/>  }))</pre> | `[]` | no |
 | <a name="input_waf_custom_rules_allowed_hosts"></a> [waf\_custom\_rules\_allowed\_hosts](#input\_waf\_custom\_rules\_allowed\_hosts) | Allow monitoring agents to probe services. | <pre>object({<br/>    request_header_host = string<br/>    host_contains       = list(string)<br/>  })</pre> | <pre>{<br/>  "host_contains": [<br/>    "kubernetes.default.svc"<br/>  ],<br/>  "request_header_host": "host"<br/>}</pre> | no |
