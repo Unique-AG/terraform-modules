@@ -1,6 +1,6 @@
 # Infrastructure as code standard
 
-This standard sets the rules for the Terraform code that defines Unique's AWS estate. That code is the AWS modules in this repository and every layer that calls them, in the landing zone and in the installation blueprint. It builds on two guides and adds Unique's own rules:
+This standard sets the rules for the Terraform code that defines Unique's AWS estate. That code is the AWS modules in this repository and every layer in the landing zone that calls them. It builds on two guides and adds Unique's own rules:
 
 - [HashiCorp's Terraform style guide](https://developer.hashicorp.com/terraform/language/style) covers layout, naming and formatting.
 - [AWS Prescriptive Guidance: best practices for the Terraform AWS provider](https://docs.aws.amazon.com/prescriptive-guidance/latest/terraform-aws-provider-best-practices/introduction.html) covers security, structure and the AWS provider.
