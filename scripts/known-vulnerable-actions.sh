@@ -18,7 +18,7 @@ export GH_TOKEN
 
 scan() {
   docker run --rm -i -e GH_TOKEN -v "$(pwd):/src:ro" -w /src "$ZIZMOR_IMAGE" \
-    --format json --no-exit-codes --no-progress --quiet "$1"
+    --format json --no-exit-codes --no-progress --quiet "$@"
 }
 
 echo "Looking up every action in GitHub's advisories"
@@ -32,7 +32,13 @@ if ! printf '%s\n' 'name: fixture' 'on: pull_request' 'permissions: {}' 'jobs:' 
   exit 1
 fi
 
-results=$(scan .)
+# Every workflow and action git tracks or would add, also those a .gitignore pattern matches.
+inputs=()
+while IFS= read -r f; do
+  if [ -e "$f" ]; then inputs+=("$f"); fi
+done < <(git ls-files --cached --others --exclude-standard -- ':(glob).github/workflows/*.yml' \
+  ':(glob).github/workflows/*.yaml' ':(glob)**/action.yml' ':(glob)**/action.yaml')
+results=$(scan "${inputs[@]}")
 jq -r '.[] | select(.ident == "known-vulnerable-actions") | .locations[]
   | select(.symbolic.kind == "Primary")
   | "::error file=\(.symbolic.key.Local.verbatim_path | ltrimstr("./")),line=\(.concrete.location.start_point.row + 1)::\(.symbolic.annotation)"' <<<"$results"
