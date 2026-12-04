@@ -6,12 +6,13 @@ on:
       - main
     paths:
       - modules/aws-*/**
-      - .github/checkov/**
-      - .github/configs/tflint.hcl
+      - .github/checkov/aws/**
+      - .github/configs/aws/**
       - .github/configs/trivyignore.yaml
       - .github/workflows/aws.validate.yaml
       - scripts/aws-checks.sh
       - scripts/images.sh
+      - .github/images/**
 
 permissions:
   contents: read

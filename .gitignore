@@ -4,3 +4,4 @@
 *.tfstate.backup
 *.tfvars
 **/examples/**/provider.tf
+__pycache__/

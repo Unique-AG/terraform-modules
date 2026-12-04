@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: Proprietary
 # SPDX-SnippetCopyrightText: 2026 © Unique AG
 # SPDX-SnippetEnd
-# Checks each modules/aws-* against STANDARD.md: TFLint, trivy (blocking at high and above),
-# checkov with .github/checkov, and terraform test. tf.validate.yaml covers fmt, docs, examples.
+# Checks each modules/aws-* against AWS-STANDARD.md: TFLint, trivy (blocking at high and above),
+# checkov with .github/checkov/aws, and terraform test. tf.validate.yaml covers fmt, docs, examples.
 set -euo pipefail
 shopt -s nullglob
 
@@ -30,19 +30,19 @@ fi
 # so a check that stops matching can't pass the modules unnoticed.
 echo "Testing the custom checks"
 expected=$(tr ',' '\n' <<< "$CUSTOM_CHECKS" | sort -u | paste -sd, -)
-passes=$(in_docker "$CHECKOV_IMAGE" -d .github/checkov/tests/pass --framework terraform \
-  --external-checks-dir .github/checkov --check "$CUSTOM_CHECKS" -o json --soft-fail)
+passes=$(in_docker "$CHECKOV_IMAGE" -d .github/checkov/aws/tests/pass --framework terraform \
+  --external-checks-dir .github/checkov/aws --check "$CUSTOM_CHECKS" -o json --soft-fail)
 passed=$(jq -r '.results.passed_checks[].check_id' <<< "$passes" | sort -u | paste -sd, -)
 failed_count=$(jq '.results.failed_checks | length' <<< "$passes")
 if [ "$passed" != "$expected" ] || [ "$failed_count" -ne 0 ]; then
-  echo "::error::.github/checkov/tests/pass should pass ${expected} and fail nothing; it passed ${passed:-nothing} and failed ${failed_count}"
+  echo "::error::.github/checkov/aws/tests/pass should pass ${expected} and fail nothing; it passed ${passed:-nothing} and failed ${failed_count}"
   exit 1
 fi
-results=$(in_docker "$CHECKOV_IMAGE" -d .github/checkov/tests/fail --framework terraform \
-  --external-checks-dir .github/checkov --check "$CUSTOM_CHECKS" -o json --soft-fail)
+results=$(in_docker "$CHECKOV_IMAGE" -d .github/checkov/aws/tests/fail --framework terraform \
+  --external-checks-dir .github/checkov/aws --check "$CUSTOM_CHECKS" -o json --soft-fail)
 failed=$(jq -r '.results.failed_checks[].check_id' <<< "$results" | sort -u | paste -sd, -)
 if [ "$failed" != "$expected" ]; then
-  echo "::error::.github/checkov/tests/fail should fail ${expected}; it failed ${failed:-nothing}"
+  echo "::error::.github/checkov/aws/tests/fail should fail ${expected}; it failed ${failed:-nothing}"
   exit 1
 fi
 # Each resource in tests/fail fails exactly one check, so a fixture that stops failing is caught.
@@ -50,13 +50,13 @@ stray=$(jq -r '(.results.failed_checks | group_by(.resource) | map({(.[0].resour
   | [(.results.passed_checks + .results.failed_checks)[].resource] | unique
   | map(select(($n[.] // 0) != 1)) | join(",")' <<< "$results")
 if [ -n "$stray" ]; then
-  echo "::error::each resource in .github/checkov/tests/fail should fail exactly one check: ${stray}"
+  echo "::error::each resource in .github/checkov/aws/tests/fail should fail exactly one check: ${stray}"
   exit 1
 fi
 judged=$(jq '[(.results.passed_checks + .results.failed_checks)[].resource] | unique | length' <<< "$results")
-declared=$(grep -cE '^(resource|data) "' .github/checkov/tests/fail/main.tf)
+declared=$(grep -cE '^(resource|data) "' .github/checkov/aws/tests/fail/main.tf)
 if [ "$judged" -ne "$declared" ]; then
-  echo "::error::checkov judged ${judged} of the ${declared} resources in .github/checkov/tests/fail"
+  echo "::error::checkov judged ${judged} of the ${declared} resources in .github/checkov/aws/tests/fail"
   exit 1
 fi
 
@@ -82,17 +82,17 @@ for module in "${modules[@]}"; do
 
   tests=("$module"/tests/*.tftest.hcl)
   if [ ${#tests[@]} -eq 0 ]; then
-    echo "::error::${module} has no tests/*.tftest.hcl (STANDARD.md IAC-12)"
+    echo "::error::${module} has no tests/*.tftest.hcl (AWS-STANDARD.md IAC-12)"
     exit 1
   fi
 
   echo "TFLint"
-  in_docker "$TFLINT_IMAGE" --chdir "$module" --config /workdir/.github/configs/tflint.hcl
+  in_docker "$TFLINT_IMAGE" --chdir "$module" --config /workdir/.github/configs/aws/tflint.hcl
 
   # CKV_UQ_AWS_1 replaces CKV_AWS_61, as in the landing zone.
   echo "checkov"
   in_docker "$CHECKOV_IMAGE" -d "$module" --framework terraform --quiet --compact \
-    --external-checks-dir .github/checkov --skip-check CKV_AWS_61
+    --external-checks-dir .github/checkov/aws --skip-check CKV_AWS_61
 
   # IAC-12: tests run without cloud credentials, so a local run can't apply anything either.
   echo "terraform test"
