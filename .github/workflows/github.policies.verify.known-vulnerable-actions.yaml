@@ -22,34 +22,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # zizmor resolves each release's SHA and looks it up in GitHub's advisories. A fixture pinning
-      # a vulnerable release must be flagged first, so a lookup that never ran can't pass.
       - name: Look up every action in GitHub's advisories
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          ZIZMOR_IMAGE: ghcr.io/zizmorcore/zizmor@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516 # v1.33.1
-        run: |
-          scan() {
-            docker run --rm -e GH_TOKEN -v "$1:/src:ro" -w /src "$ZIZMOR_IMAGE" \
-              --format json --no-exit-codes --no-progress --quiet .
-          }
-          known='[.[] | select(.ident == "known-vulnerable-actions")] | length'
-
-          fixture="$RUNNER_TEMP/fixture"
-          mkdir -p "$fixture/.github/workflows"
-          printf '%s\n' 'name: fixture' 'on: pull_request' 'permissions: {}' 'jobs:' '  t:' \
-            '    runs-on: ubuntu-latest' '    steps:' \
-            '      - uses: tj-actions/changed-files@1754cd4b9e661d1f0eced3b33545a8d8b3bc46d8' \
-            > "$fixture/.github/workflows/fixture.yaml"
-          if ! scan "$fixture" | jq -e "$known > 0" > /dev/null; then
-            echo "::error::zizmor didn't flag tj-actions/changed-files v44.5.0 (GHSA-mrrh-fwg8-r2c3): the advisory lookup didn't run"
-            exit 1
-          fi
-
-          scan "$PWD" > "$RUNNER_TEMP/zizmor.json"
-          jq -r '.[] | select(.ident == "known-vulnerable-actions") | .locations[]
-            | select(.symbolic.kind == "Primary")
-            | "::error file=\(.symbolic.key.Local.verbatim_path | ltrimstr("./")),line=\(.concrete.location.start_point.row + 1)::\(.symbolic.annotation)"' \
-            "$RUNNER_TEMP/zizmor.json"
-          jq -e "$known == 0" "$RUNNER_TEMP/zizmor.json" > /dev/null
+        run: ./scripts/known-vulnerable-actions.sh
