@@ -1,7 +1,5 @@
-# The Slack channel for every Region's alert topic, through Amazon Q Developer in chat
-# applications, once a person has authorised the Slack workspace in the account. Its role and
-# guardrail are one policy: alarm reads and charts only. Without a guardrail, channel members
-# would get the service's default of administrator access.
+# The Slack channel for every Region's alert topic. Its guardrail allows alarm reads and charts
+# only; without one, channel members would get the service's default of administrator access.
 
 resource "aws_iam_policy" "slack" {
   count = local.slack ? 1 : 0
