@@ -118,10 +118,7 @@ Some resources make up one capability, such as a role, its policies and the stac
 
 ### IAC-10 Declarative only
 
-Terraform creates and changes AWS resources. CloudFormation creates only two kinds of resource:
-
-- what Terraform needs before it can run, such as a state bucket, or an access role in an account Terraform can't reach yet
-- an installation's launch stack
+Terraform creates and changes AWS resources. CloudFormation creates only what Terraform needs before it can run, such as a state bucket, or an access role in an account Terraform can't reach yet.
 
 CloudFormation never manages a resource Terraform does. No `local-exec` provisioner or script changes a resource a layer owns; scripts only read or bootstrap.
 
