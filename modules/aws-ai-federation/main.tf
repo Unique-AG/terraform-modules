@@ -1,11 +1,5 @@
-# Federation for an installation that runs outside AWS: one OIDC provider for its cluster, and
-# two roles its workloads assume with their service account tokens. The gateway role invokes
-# the account's application inference profiles; the search role calls AgentCore Web Search.
-# Both are assumed and used only from the installation's egress addresses.
-#
-# Each role's permissions are one inline policy. Nothing here manages a role's attached
-# policies exclusively, so a Deny attached by an AWS Budgets action (a hard spend limit)
-# stays attached until the budget lifts it.
+# Each role's permissions are one inline policy, and nothing manages its attached policies
+# exclusively, so a Deny attached by an AWS Budgets action stays until the budget lifts it.
 
 data "aws_caller_identity" "current" {}
 
@@ -94,8 +88,7 @@ resource "aws_iam_role_policy" "gateway" {
       },
       {
         # The models behind a profile, in every Region it routes to, only through one of this
-        # account's application inference profiles. A global profile is also authorised on the
-        # model's Region-agnostic ARN.
+        # account's application profiles. A global profile also needs the Region-agnostic ARN.
         Sid    = "InvokeModelsThroughApplicationProfiles"
         Effect = "Allow"
         Action = local.invoke_actions

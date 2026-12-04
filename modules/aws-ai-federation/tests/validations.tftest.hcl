@@ -221,3 +221,17 @@ run "role_path_rejects_a_space" {
 
   expect_failures = [var.role_path]
 }
+
+run "search_rejects_the_gateway_role_name_in_another_case" {
+  command = plan
+
+  variables {
+    search = {
+      role_name       = "IAM-AC-DEMO-PROD-EUC2-AI-GATEWAY"
+      service_account = "chat:search-proxy"
+      regions         = ["us-east-1"]
+    }
+  }
+
+  expect_failures = [var.search]
+}

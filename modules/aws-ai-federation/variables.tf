@@ -95,8 +95,8 @@ variable "search" {
   }
 
   validation {
-    condition     = var.search.role_name != var.gateway.role_name
-    error_message = "search.role_name and gateway.role_name must differ."
+    condition     = lower(var.search.role_name) != lower(var.gateway.role_name)
+    error_message = "search.role_name and gateway.role_name must differ, ignoring case, as IAM role names do."
   }
 }
 

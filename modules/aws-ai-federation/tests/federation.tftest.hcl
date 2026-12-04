@@ -106,13 +106,13 @@ run "search_role_calls_only_web_search_in_its_regions" {
   variables {
     search = {
       role_name       = "iam-ac-demo-prod-euc2-ai-search"
-      service_account = "finance-gpt:search-proxy"
+      service_account = "search:search-proxy"
       regions         = ["us-east-1", "us-west-2"]
     }
   }
 
   assert {
-    condition     = jsondecode(aws_iam_role.search.assume_role_policy).Statement[0].Condition.StringEquals["eastus2.oic.prod-aks.azure.com/00000000-0000-0000-0000-000000000000/11111111-1111-1111-1111-111111111111/:sub"] == "system:serviceaccount:finance-gpt:search-proxy"
+    condition     = jsondecode(aws_iam_role.search.assume_role_policy).Statement[0].Condition.StringEquals["eastus2.oic.prod-aks.azure.com/00000000-0000-0000-0000-000000000000/11111111-1111-1111-1111-111111111111/:sub"] == "system:serviceaccount:search:search-proxy"
     error_message = "The search role's trust should name the search proxy's service account."
   }
 
