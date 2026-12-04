@@ -88,6 +88,8 @@ class Canary(unittest.TestCase):
         self.assertTrue(outcome["success"])
         self.assertEqual(bedrock.calls[0][0], "converse")
         self.assertEqual(bedrock.calls[0][1]["modelId"], PROFILE_ARN)
+        # Some models refuse sampling parameters, so the request sets only the token cap.
+        self.assertEqual(bedrock.calls[0][1]["inferenceConfig"], {"maxTokens": 10})
         self.assertEqual(metrics[0]["Namespace"], "AIServices/Canary")
         data = {m["MetricName"]: m for m in metrics[0]["MetricData"]}
         self.assertEqual(data["Success"]["Value"], 1)

@@ -92,7 +92,7 @@ resource "aws_cloudwatch_metric_alarm" "canary_failing" {
   region = each.value.region
 
   alarm_name        = "${each.value.name_prefix}-canary-${each.value.name}-failing"
-  alarm_description = "Critical: the canary's last two calls to ${each.value.name} failed or didn't report"
+  alarm_description = "Critical: the canary's last two calls to ${each.value.name} failed, or it stopped reporting"
   namespace         = var.canary.metric_namespace
   metric_name       = "Success"
   dimensions        = { Profile = each.value.name }
@@ -102,7 +102,8 @@ resource "aws_cloudwatch_metric_alarm" "canary_failing" {
   evaluation_periods  = 2
   threshold           = 1
   comparison_operator = "LessThanThreshold"
-  # A run that didn't report is a failure.
+  # Missing results count as failures once CloudWatch's look-back holds fewer than two real
+  # ones, so a canary that stops reporting alarms a few periods later than one that fails.
   treat_missing_data = "breaching"
   alarm_actions      = [each.value.alert_topic_arn]
   ok_actions         = [each.value.alert_topic_arn]

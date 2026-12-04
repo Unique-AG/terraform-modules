@@ -35,7 +35,7 @@ def call(profile_arn, request_body):
         bedrock.converse(
             modelId=profile_arn,
             messages=[{"role": "user", "content": [{"text": PROMPT}]}],
-            inferenceConfig={"maxTokens": 10, "temperature": 0},
+            inferenceConfig={"maxTokens": 10},
         )
     else:
         response = bedrock.invoke_model(

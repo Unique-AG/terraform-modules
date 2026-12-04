@@ -133,6 +133,14 @@ run "canary_runs_every_profile_every_five_minutes" {
   }
 
   assert {
+    condition = alltrue([
+      for target in values(aws_cloudwatch_event_target.canary) :
+      target.retry_policy[0].maximum_retry_attempts == 0 && target.retry_policy[0].maximum_event_age_in_seconds == 60
+    ])
+    error_message = "EventBridge shouldn't redeliver a run that missed its slot."
+  }
+
+  assert {
     condition     = aws_lambda_permission.canary["us-east-1/nova-pro"].principal == "events.amazonaws.com" && aws_lambda_permission.canary["us-east-1/nova-pro"].source_arn == aws_cloudwatch_event_rule.canary["us-east-1/nova-pro"].arn
     error_message = "Only the profile's own schedule should invoke the canary."
   }
@@ -178,7 +186,7 @@ run "canary_role_invokes_only_the_watched_profiles" {
 
   assert {
     condition = (
-      length([for statement in jsondecode(aws_iam_role_policy.canary.policy).Statement : statement if statement.Sid == "InvokeModelsThroughTheWatchedProfiles" && length(statement.Condition.ArnEquals["bedrock:InferenceProfileArn"]) == 3]) == 1 &&
+      length([for statement in jsondecode(aws_iam_role_policy.canary.policy).Statement : statement if statement.Sid == "InvokeModelsThroughTheWatchedProfiles" && length(try(statement.Condition.ArnEquals["bedrock:InferenceProfileArn"], [])) == 3]) == 1 &&
       alltrue([for statement in jsondecode(aws_iam_role_policy.canary.policy).Statement : !contains(flatten([statement.Action]), "bedrock:InvokeModelWithResponseStream")])
     )
     error_message = "The models behind the profiles should be invoked only through them, and never streamed."
@@ -308,6 +316,18 @@ run "dashboard_shows_each_region" {
   assert {
     condition     = length([for widget in jsondecode(aws_cloudwatch_dashboard.this.dashboard_body).widgets : widget if try(startswith(widget.properties.title, "Quota "), false)]) == 2
     error_message = "The dashboard should chart each watched quota."
+  }
+
+  assert {
+    condition = (
+      length([for widget in jsondecode(aws_cloudwatch_dashboard.this.dashboard_body).widgets : widget if try(startswith(widget.properties.title, "Web Search: "), false)]) == 4 &&
+      alltrue([
+        for widget in jsondecode(aws_cloudwatch_dashboard.this.dashboard_body).widgets :
+        length([for metric in widget.properties.metrics : metric if strcontains(try(metric[0].expression, ""), "SELECT ")]) <= 1
+        if widget.type == "metric"
+      ])
+    )
+    error_message = "Each Web Search series should have its own widget: a widget holds one Metrics Insights query."
   }
 }
 

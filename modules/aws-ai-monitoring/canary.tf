@@ -83,17 +83,23 @@ resource "aws_iam_role_policy" "canary" {
   })
 }
 
+locals {
+  canary_code   = file("${path.module}/canary/index.py")
+  canary_config = jsonencode({ metric_namespace = var.canary.metric_namespace })
+}
+
+# Named by its content, so two instances of the module in one root never share a package.
 data "archive_file" "canary" {
   type        = "zip"
-  output_path = "${path.root}/.terraform/build/aws-ai-monitoring-canary.zip"
+  output_path = "${path.root}/.terraform/build/aws-ai-monitoring-canary-${substr(sha256("${local.canary_code}${local.canary_config}"), 0, 16)}.zip"
 
   source {
-    content  = file("${path.module}/canary/index.py")
+    content  = local.canary_code
     filename = "index.py"
   }
 
   source {
-    content  = jsonencode({ metric_namespace = var.canary.metric_namespace })
+    content  = local.canary_config
     filename = "config.json"
   }
 }
@@ -138,8 +144,8 @@ resource "aws_lambda_function" "canary" {
   depends_on = [aws_iam_role_policy.canary]
 }
 
-# A failed run isn't retried: the next one comes in 5 minutes, and a missing result counts as a
-# failure.
+# A failed or undelivered run isn't retried: the next one comes in 5 minutes, and a missing
+# result counts as a failure.
 resource "aws_lambda_function_event_invoke_config" "canary" {
   for_each = local.canary_regions
 
@@ -174,6 +180,11 @@ resource "aws_cloudwatch_event_target" "canary" {
     profile_arn  = each.value.arn
     request_body = each.value.request_body
   })
+
+  retry_policy {
+    maximum_retry_attempts       = 0
+    maximum_event_age_in_seconds = 60
+  }
 }
 
 resource "aws_lambda_permission" "canary" {

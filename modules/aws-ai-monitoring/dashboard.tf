@@ -123,36 +123,27 @@ locals {
     ]
   }
 
+  # A widget can hold only one Metrics Insights query, so each Web Search series has its own.
   web_search_widgets = {
-    for region, config in var.regions : region => [for widget in [
-      {
+    for region, config in var.regions : region => [
+      for series in [
+        { title = "calls", select = "SUM(Invocations)" },
+        { title = "server errors", select = "SUM(SystemErrors)" },
+        { title = "throttles", select = "SUM(Throttles)" },
+        { title = "average latency (ms)", select = "AVG(Latency)" },
+        ] : {
         type   = "metric"
-        width  = 12
+        width  = 6
         height = 6
         properties = {
-          title  = "Web Search: calls, server errors and throttles"
-          region = region
-          view   = "timeSeries"
-          period = local.five_minutes
-          metrics = [
-            for metric in ["Invocations", "SystemErrors", "Throttles"] :
-            [{ expression = "SELECT SUM(${metric}) ${local.web_search_query}", label = metric, id = lower(metric) }]
-          ]
-        }
-      },
-      {
-        type   = "metric"
-        width  = 12
-        height = 6
-        properties = {
-          title   = "Web Search: average latency (ms)"
+          title   = "Web Search: ${series.title}"
           region  = region
           view    = "timeSeries"
           period  = local.five_minutes
-          metrics = [[{ expression = "SELECT AVG(Latency) ${local.web_search_query}", label = "Latency", id = "latency" }]]
+          metrics = [[{ expression = "SELECT ${series.select} ${local.web_search_query}", label = series.title, id = "query" }]]
         }
-      },
-    ] : widget if config.web_search != null]
+      } if config.web_search != null
+    ]
   }
 
   gateway_widgets = {
