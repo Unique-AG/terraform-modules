@@ -1,7 +1,9 @@
 name: aws-ai-monitoring
 sources:
   - https://github.com/Unique-AG/terraform-modules/tree/main/modules/aws-ai-monitoring
-version: 1.0.0-rc.1
+version: 1.0.0-rc.2
 changes:
   - kind: added
-    description: "Monitoring of an AI services account: a canary per application inference profile, alarms on Amazon Bedrock, quotas, AgentCore Web Search and MCP gateways, and the account's dashboard."
+    description: "A trail per Region of the AgentCore data events, every call to the MCP gateways and to Web Search, to a central store, with log file validation (`regions.*.data_events`)."
+  - kind: added
+    description: "An optional Slack channel for every Region's alert topic, through Amazon Q Developer in chat applications, whose role and guardrail allow alarm reads and charts only (`slack`)."
