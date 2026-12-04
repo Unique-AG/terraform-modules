@@ -9,7 +9,7 @@ provider "aws" {
 }
 
 # The topics and keys come from the account's foundation layer, the profiles from its ai
-# layer, and the gateway from its gateways layer.
+# layer, the gateway from its gateways layer, and the store from the organisation's Log Archive.
 module "monitoring" {
   source = "../.."
 
@@ -44,6 +44,11 @@ module "monitoring" {
         mcp = "arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/ac-demo-prod-use1-mcp-abcdefghij"
       }
       web_search = { latency_target_ms = 3000 }
+      data_events = {
+        trail_name  = "ac-demo-prod-use1-ai-data-events"
+        bucket_name = "s3-org-log-archive-data-events-210987654321"
+        kms_key_arn = "arn:aws:kms:us-east-1:210987654321:key/00000000-0000-0000-0000-000000000009"
+      }
     }
   }
 
@@ -54,6 +59,14 @@ module "monitoring" {
   role_path                = "/ai/"
   permissions_boundary_arn = "arn:aws:iam::123456789012:policy/ai/iam-ac-demo-prod-use1-ai-permissions-boundary"
   dashboard_name           = "ac-demo-prod-ai"
+
+  slack = {
+    configuration_name = "ac-demo-prod-ai-alerts"
+    team_id            = "T0123ABCDE"
+    channel_id         = "C0123ABCDE"
+    role_name          = "iam-ac-demo-prod-use1-ai-chatbot"
+    policy_name        = "iam-ac-demo-prod-use1-ai-chatbot-notifications"
+  }
 }
 
 output "canary_role_arn" {

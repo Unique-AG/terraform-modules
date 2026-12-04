@@ -12,6 +12,8 @@ variable "regions" {
       unit the quota counts per (minute or second), and the metrics whose sum per minute is its usage.
     - gateways are the MCP gateways' ARNs, keyed by a short name.
     - web_search turns on the alarms on Web Search calls, with the latency above which they warn.
+    - data_events, if set, is the trail of the Region's AgentCore data events to the central store in that Region: the
+      trail's name, the store's bucket and the store key's ARN, not an alias.
   EOT
   type = map(object({
     name_prefix     = string
@@ -36,6 +38,11 @@ variable "regions" {
     gateways = optional(map(string), {})
     web_search = optional(object({
       latency_target_ms = number
+    }))
+    data_events = optional(object({
+      trail_name  = string
+      bucket_name = string
+      kms_key_arn = string
     }))
   }))
 
@@ -107,6 +114,19 @@ variable "regions" {
       config.web_search == null || try(config.web_search.latency_target_ms >= 1 && floor(config.web_search.latency_target_ms) == config.web_search.latency_target_ms, false)
     ])
     error_message = "Each web_search latency_target_ms must be a whole number of at least 1."
+  }
+
+  validation {
+    condition = alltrue([
+      for region, config in var.regions :
+      config.data_events == null || try(
+        can(regex("^[A-Za-z0-9][A-Za-z0-9._-]{2,127}$", config.data_events.trail_name)) &&
+        can(regex("^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$", config.data_events.bucket_name)) &&
+        can(regex("^arn:aws[a-z-]*:kms:${region}:[0-9]{12}:key/(mrk-[a-f0-9]{32}|[a-f0-9-]{36})$", config.data_events.kms_key_arn)),
+        false
+      )
+    ])
+    error_message = "Each data_events needs a trail name, the store's bucket name, and the store key's ARN (not an alias) in that Region."
   }
 }
 
@@ -193,5 +213,40 @@ variable "dashboard_name" {
   validation {
     condition     = can(regex("^[A-Za-z0-9_-]{1,255}$", var.dashboard_name))
     error_message = "dashboard_name must be 1 to 255 letters, digits, underscores or hyphens."
+  }
+}
+
+variable "slack" {
+  description = <<-EOT
+    The Slack channel the alert topics post to, through Amazon Q Developer in chat applications, or null for none until
+    a person has authorised the Slack workspace in the account. Names the configuration, its role, and the policy that is
+    both the role's permissions and the channel's guardrail (alarm reads and charts only). region is where the
+    configuration's control plane runs; it takes topics from every Region.
+  EOT
+  type = object({
+    configuration_name = string
+    team_id            = string
+    channel_id         = string
+    role_name          = string
+    policy_name        = string
+    region             = optional(string, "eu-west-1")
+  })
+  default = null
+
+  validation {
+    condition = var.slack == null || try(
+      can(regex("^[A-Za-z0-9_-]{1,128}$", var.slack.configuration_name)) &&
+      can(regex("^T[A-Z0-9]{8,}$", var.slack.team_id)) &&
+      can(regex("^[CG][A-Z0-9]{8,}$", var.slack.channel_id)) &&
+      can(regex("^[A-Za-z0-9+=,.@_-]{1,64}$", var.slack.role_name)) &&
+      can(regex("^[A-Za-z0-9+=,.@_-]{1,128}$", var.slack.policy_name)),
+      false
+    )
+    error_message = "slack needs a configuration name, a workspace ID such as T0123ABCD, a channel ID such as C0123ABCD, and role and policy names."
+  }
+
+  validation {
+    condition     = var.slack == null || try(contains(["us-east-2", "us-west-2", "ap-southeast-1", "eu-west-1"], var.slack.region), false)
+    error_message = "slack.region must be one where its control plane runs: us-east-2, us-west-2, ap-southeast-1 or eu-west-1."
   }
 }
