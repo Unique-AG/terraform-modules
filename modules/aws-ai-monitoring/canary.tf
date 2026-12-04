@@ -108,6 +108,10 @@ resource "aws_cloudwatch_log_group" "canary" {
   name              = "/aws/lambda/${each.value.name_prefix}-canary"
   retention_in_days = var.canary.retention_in_days
   kms_key_id        = each.value.logs_key_arn
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "aws_lambda_function" "canary" {
