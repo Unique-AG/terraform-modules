@@ -81,7 +81,7 @@ variables {
       data_events = {
         trail_name  = "ac-demo-prod-use1-ai-data-events"
         bucket_name = "s3-org-log-archive-data-events-210987654321"
-        kms_key_arn = "arn:aws:kms:us-east-1:210987654321:alias/org-log-archive"
+        kms_key_arn = "arn:aws:kms:us-east-1:210987654321:key/00000000-0000-0000-0000-000000000009"
       }
     }
     "us-west-2" = {
