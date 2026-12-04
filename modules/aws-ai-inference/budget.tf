@@ -1,11 +1,5 @@
-# The account's monthly cost budget. Every account is told at 80% and 100% of
-# actual and forecast spend. A hard spend limit also stops model and search calls at 100%
-# of actual spend: an AWS Budgets action attaches a Deny policy to the named roles, and
-# AWS detaches it at the start of the next budget period. The canary's role is never
-# named, so monitoring keeps running.
-#
-# The stopped roles keep their own permissions in inline policies, and nothing manages
-# their attached policies exclusively, so an apply doesn't remove the Deny.
+# The monthly budget and, for a hard spend limit, a Budgets action that attaches a Deny to the
+# stop roles. Their permissions stay inline, so an apply doesn't remove the Deny.
 
 locals {
   hard_limit = var.budget.spend_limit == "hard"

@@ -9,7 +9,7 @@ output "inference_profile_arns" {
 }
 
 output "invocation_log_group_arns" {
-  description = "ARN of the invocation log group in each Region, for the daily log delivery check"
+  description = "ARN of the invocation log group in each Region"
   value       = { for region, log_group in aws_cloudwatch_log_group.invocations : region => log_group.arn }
 }
 
@@ -24,8 +24,8 @@ output "invocation_logging_role_arn" {
 }
 
 output "quota_values" {
-  description = "Quota value requested for each request, by Region and label"
-  value       = { for key, quota in aws_servicequotas_service_quota.this : key => quota.value }
+  description = "Quota value requested for each request, by Region and label: 1.5 times the expected peak, rounded up"
+  value       = { for key, request in local.quota_requests : key => request.value }
 }
 
 output "budget_name" {

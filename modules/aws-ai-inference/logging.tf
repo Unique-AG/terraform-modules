@@ -1,7 +1,5 @@
-# Model invocation logging in each source Region: each call's record
-# with its prompt and answer goes to a log group under the logs key; bodies over 100 KB and
-# image and video data go to the Region's bucket under the data key. Both keep them for
-# the retention period.
+# Model invocation logging in each source Region: records to a log group under the logs key,
+# bodies over 100 KB and image and video data to the Region's bucket under the data key.
 
 locals {
   # Bedrock writes large bodies under this prefix, then AWSLogs/<account>/BedrockModelInvocationLogs/.
@@ -96,7 +94,8 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "invocation_bodies
   }
 }
 
-# Invocation content for the retention period, replaced versions 30 days.
+# Invocation content for the retention period. Expiry leaves the content as a noncurrent version,
+# which S3 removes a day later.
 resource "aws_s3_bucket_lifecycle_configuration" "invocation_bodies" {
   for_each = var.regions
 
@@ -115,7 +114,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "invocation_bodies" {
     }
 
     noncurrent_version_expiration {
-      noncurrent_days = 30
+      noncurrent_days = 1
     }
 
     abort_incomplete_multipart_upload {
@@ -219,8 +218,7 @@ resource "aws_bedrock_model_invocation_logging_configuration" "this" {
   region = each.key
 
   logging_config {
-    # Every data type: text, image, embedding and video. A daily check raises an event for a
-    # type that is off.
+    # Every data type: text, image, embedding and video.
     text_data_delivery_enabled      = true
     image_data_delivery_enabled     = true
     embedding_data_delivery_enabled = true

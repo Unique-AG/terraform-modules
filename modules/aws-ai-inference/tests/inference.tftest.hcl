@@ -95,6 +95,25 @@ run "quota_requested_at_one_and_a_half_times_the_peak" {
   }
 }
 
+run "quota_already_higher_keeps_its_value" {
+  command = plan
+
+  override_data {
+    target = data.aws_servicequotas_service_quota.current["us-east-1/nova-pro-tokens"]
+    values = { value = 800 }
+  }
+
+  assert {
+    condition     = aws_servicequotas_service_quota.this["us-east-1/nova-pro-tokens"].value == 800
+    error_message = "A quota already above the request should keep its value, since the provider can't ask for less."
+  }
+
+  assert {
+    condition     = output.quota_values["us-east-1/nova-pro-tokens"] == 500
+    error_message = "The output should report the value requested, not the quota's current value."
+  }
+}
+
 run "invocation_logs_go_to_the_log_group_and_large_bodies_to_the_bucket" {
   command = plan
 
@@ -150,10 +169,10 @@ run "bucket_is_private_encrypted_versioned_and_expires" {
   assert {
     condition = one([
       for rule in aws_s3_bucket_lifecycle_configuration.invocation_bodies["us-east-1"].rule :
-      rule.expiration[0].days == 90 && rule.noncurrent_version_expiration[0].noncurrent_days == 30
+      rule.expiration[0].days == 90 && rule.noncurrent_version_expiration[0].noncurrent_days == 1
       if rule.id == "expire-invocation-bodies"
     ]) == true
-    error_message = "Invocation bodies should expire after 90 days and replaced versions after 30."
+    error_message = "Invocation bodies should expire after 90 days, and their expired versions a day later."
   }
 }
 

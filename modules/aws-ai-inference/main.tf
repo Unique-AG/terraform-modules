@@ -1,6 +1,4 @@
-# Model access in an AI services account: application inference profiles in each source
-# Region, quota increases from the expected peak, and model invocation logging. The
-# account's budget and spend limit are in budget.tf.
+# Application inference profiles and quota increases in each source Region.
 
 data "aws_caller_identity" "current" {}
 
@@ -53,7 +51,17 @@ resource "aws_bedrock_inference_profile" "this" {
   }
 }
 
-# A request above the current value opens a quota increase case; AWS may grant less.
+data "aws_servicequotas_service_quota" "current" {
+  for_each = local.quota_requests
+
+  region = each.value.region
+
+  service_code = each.value.service_code
+  quota_code   = each.value.quota_code
+}
+
+# A request above the current value opens a quota increase case; AWS may grant less. A quota
+# already at or above the request keeps its value, since the provider can't ask for less.
 resource "aws_servicequotas_service_quota" "this" {
   for_each = local.quota_requests
 
@@ -61,5 +69,5 @@ resource "aws_servicequotas_service_quota" "this" {
 
   service_code = each.value.service_code
   quota_code   = each.value.quota_code
-  value        = each.value.value
+  value        = max(each.value.value, data.aws_servicequotas_service_quota.current[each.key].value)
 }

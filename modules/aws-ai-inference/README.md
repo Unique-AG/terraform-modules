@@ -6,7 +6,7 @@ The module creates, in each source Region it's given:
 
 - the **application inference profiles**, each a copy of a system-defined inference profile (such as `us.` or `global.`) or of a foundation model. The account's callers invoke models only through these profiles, and their charges show per profile;
 - **quota increase requests** at 1.5 times the expected peak, for Amazon Bedrock and Amazon Bedrock AgentCore quotas;
-- **model invocation logging**: each call's record, with its prompt and answer, goes to a log group under the account's logs key; text, image, embedding and video data are all on; bodies over 100 KB and image and video data go to the Region's bucket under the data key. Both keep them for 90 days by default. The bucket is private, versioned, refuses requests without TLS, and only Amazon Bedrock in this account and Region writes to it.
+- **model invocation logging**: each call's record, with its prompt and answer, goes to a log group under the account's logs key; text, image, embedding and video data are all on; bodies over 100 KB and image and video data go to the Region's bucket under the data key. Both keep them for 90 days by default; in the bucket, S3 removes the expired content a day later. The bucket is private, versioned, refuses requests without TLS, and only Amazon Bedrock in this account and Region writes to it.
 
 Once for the account:
 
@@ -20,7 +20,7 @@ Once for the account:
 - Stop the gateway, search and MCP gateway roles, never the canary's, so monitoring keeps running while the limit holds. Their own permissions must stay in inline policies, and no layer may manage their attached policies exclusively, or the next apply removes the Deny.
 - Apply this layer once the roles in `budget.stop_role_arns` exist, or add the MCP gateway's role after the gateways layer is applied.
 - The account's Atlantis apply role must be allowed to write the two roles and the Deny policy, to pass the Budgets role, and to set the permissions boundary if the account requires one.
-- A quota request above the current value opens a case with AWS, which may grant less. Lowering a request doesn't lower the quota.
+- A quota request above the current value opens a case with AWS. A quota already at or above the request keeps its value, and lowering a request never lowers a quota. If AWS grants less than asked, or denies it, lower `expected_peak` to match the granted value; otherwise each apply asks again.
 
 ## Not checked before the first apply
 
@@ -33,17 +33,17 @@ Each is written at the resource with `#checkov:skip`, and needs a security code 
 
 | Rule | Resources | Reason | Compensating control | Revisit |
 |---|---|---|---|---|
-| `CKV_AWS_338` (log groups keep a year) | `aws_cloudwatch_log_group.invocations` | Logs that can hold content are kept 90 days. A year would keep client prompts and answers longer than their purpose needs. | Retention is set in code and checked daily; the organisation trail keeps each Bedrock call's caller in the Log Archive. | When the period for logs with content changes. |
-| `CKV_AWS_18` (server access logs) | `aws_s3_bucket.invocation_bodies` | The account has no log bucket for access logs, and only Amazon Bedrock writes to this bucket. | The bucket policy admits only Bedrock's write in this account and Region. In an account that serves clients, a service control policy lets only break-glass roles read the bucket's objects. Internal accounts hold no client content and don't carry that policy. | When the Log Archive takes S3 access logs from member accounts. |
-| `CKV_AWS_144` (cross-Region replication) | `aws_s3_bucket.invocation_bodies` | Invocation content stays in the Region of the call, and expires after 90 days. | Versioning keeps replaced objects 30 days. | If logs may be kept in a second Region. |
-| `CKV2_AWS_62` (event notifications) | `aws_s3_bucket.invocation_bodies` | Nothing processes a delivery as it lands; the bodies are read only in an investigation. | A daily check reports invocation log delivery that is off. | If a consumer of deliveries is added. |
+| `CKV_AWS_338` (log groups keep a year) | `aws_cloudwatch_log_group.invocations` | Logs that can hold content are kept 90 days. A year would keep client prompts and answers longer than their purpose needs. | Retention is set in code, by `invocation_log_retention_in_days`. | When the period for logs with content changes. |
+| `CKV_AWS_18`, Trivy `AVD-AWS-0089` (server access logs) | `aws_s3_bucket.invocation_bodies` | Only Amazon Bedrock writes to this bucket, and the module isn't given a bucket for access logs. | The bucket policy admits only Amazon Bedrock's writes from this account and Region, and refuses requests without TLS. Objects are encrypted under the data key. | If the module is given a bucket for access logs. |
+| `CKV_AWS_144` (cross-Region replication) | `aws_s3_bucket.invocation_bodies` | Invocation content stays in the Region of the call, and expires after the retention period. | Only Amazon Bedrock writes, and versioning keeps a replaced or deleted object for a day. | If logs may be kept in a second Region. |
+| `CKV2_AWS_62` (event notifications) | `aws_s3_bucket.invocation_bodies` | Nothing processes a delivery as it lands; the bodies are read only in an investigation. | Amazon Bedrock reports failed deliveries in the `ModelInvocationLogsS3DeliveryFailure` metric. | If a consumer of deliveries is added. |
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
 
 | Name | Version |
 |------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | ~> 1.10 |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.12 |
 | <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 6.0 |
 
 ## Providers
@@ -80,6 +80,7 @@ No modules.
 | [aws_servicequotas_service_quota.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/servicequotas_service_quota) | resource |
 | [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 | [aws_partition.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/partition) | data source |
+| [aws_servicequotas_service_quota.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/servicequotas_service_quota) | data source |
 
 ## Inputs
 
@@ -101,7 +102,7 @@ No modules.
 | <a name="output_budget_stop_role_arn"></a> [budget\_stop\_role\_arn](#output\_budget\_stop\_role\_arn) | ARN of the role AWS Budgets assumes to attach the Deny, or null for a soft spend limit |
 | <a name="output_inference_profile_arns"></a> [inference\_profile\_arns](#output\_inference\_profile\_arns) | ARN of each application inference profile, by Region and profile name, for the model gateway's model list and the canary |
 | <a name="output_invocation_log_bucket_arns"></a> [invocation\_log\_bucket\_arns](#output\_invocation\_log\_bucket\_arns) | ARN of the bucket for large invocation bodies in each Region |
-| <a name="output_invocation_log_group_arns"></a> [invocation\_log\_group\_arns](#output\_invocation\_log\_group\_arns) | ARN of the invocation log group in each Region, for the daily log delivery check |
+| <a name="output_invocation_log_group_arns"></a> [invocation\_log\_group\_arns](#output\_invocation\_log\_group\_arns) | ARN of the invocation log group in each Region |
 | <a name="output_invocation_logging_role_arn"></a> [invocation\_logging\_role\_arn](#output\_invocation\_logging\_role\_arn) | ARN of the role Amazon Bedrock assumes to write invocation logs |
-| <a name="output_quota_values"></a> [quota\_values](#output\_quota\_values) | Quota value requested for each request, by Region and label |
+| <a name="output_quota_values"></a> [quota\_values](#output\_quota\_values) | Quota value requested for each request, by Region and label: 1.5 times the expected peak, rounded up |
 <!-- END_TF_DOCS -->
