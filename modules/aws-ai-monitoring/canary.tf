@@ -144,8 +144,9 @@ resource "aws_lambda_function" "canary" {
   depends_on = [aws_iam_role_policy.canary]
 }
 
-# A failed or undelivered run isn't retried: the next one comes in 5 minutes, and a missing
-# result counts as a failure.
+# A failed, undelivered or late run isn't retried or kept: the next one comes in 5 minutes, and
+# a missing result counts as a failure. A run Lambda holds for over a minute is dropped, so it
+# can't report in a later period.
 resource "aws_lambda_function_event_invoke_config" "canary" {
   for_each = local.canary_regions
 
@@ -153,7 +154,7 @@ resource "aws_lambda_function_event_invoke_config" "canary" {
 
   function_name                = aws_lambda_function.canary[each.key].function_name
   maximum_retry_attempts       = 0
-  maximum_event_age_in_seconds = 300
+  maximum_event_age_in_seconds = 60
 }
 
 resource "aws_cloudwatch_event_rule" "canary" {

@@ -146,8 +146,8 @@ run "canary_runs_every_profile_every_five_minutes" {
   }
 
   assert {
-    condition     = alltrue([for config in values(aws_lambda_function_event_invoke_config.canary) : config.maximum_retry_attempts == 0])
-    error_message = "A failed run should not be retried."
+    condition     = alltrue([for config in values(aws_lambda_function_event_invoke_config.canary) : config.maximum_retry_attempts == 0 && config.maximum_event_age_in_seconds == 60])
+    error_message = "A failed run should not be retried, and a run held over a minute should be dropped."
   }
 
   assert {
