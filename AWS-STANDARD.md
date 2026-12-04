@@ -112,7 +112,7 @@ A module returns as outputs every ID, ARN and name its callers need. Callers nev
 
 ### IAC-09 Names and tags
 
-Resource names and the required tags come from the naming module, not from random values ([explicitness](./DESIGN.md#explicitness)). Set the required tags once, in the provider's `default_tags`, and not again on each resource.
+Resource names and the required tags come from the naming module, not from random values ([explicitness](./DESIGN.md#explicitness)). Set the required tags once, in the provider's `default_tags`, and not again on each resource. A resource that `default_tags` doesn't reach, such as `aws_autoscaling_group`, takes them from the `aws_default_tags` data source instead of repeating the values.
 
 Some resources make up one capability, such as a role, its policies and the stack set that creates it. Take their names from one shared local, so they carry the same stem.
 
