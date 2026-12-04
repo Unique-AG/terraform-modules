@@ -1,0 +1,111 @@
+# aws-ai-monitoring
+
+Monitoring of an AI services account. It is the account's `monitoring` layer and comes after the foundation, `ai` and gateways layers.
+
+The module creates, in each source Region it's given:
+
+- a **canary**: a Python function that a schedule per application inference profile runs every 5 minutes. Each run calls the profile once with a fixed request, through Converse or, for a model without it such as an embedding model, InvokeModel with the given body. It records `Success` and `Latency` in its own CloudWatch namespace, with the dimension `Profile`, and logs the outcome, never the request or the answer, to a log group under the logs key;
+- **alarms on the canary**: Critical when two runs in a row fail or don't report, Warning when two in a row answer slower than the profile's latency target;
+- **alarms on Amazon Bedrock**, per profile: the server-error rate and throttling, Critical when they last `thresholds.sustained_periods` periods of 5 minutes; the 95th percentile of latency above the profile's latency target, Warning;
+- **alarms on quotas**: Warning at 80% and Critical at 95% of the quota's current value, with usage taken as the sum per minute of the quota's metrics (per second for a quota counted per second);
+- **alarms on AgentCore Web Search**, where `web_search` is set: server errors and throttles (Critical) and average latency (Warning);
+- **alarms on each MCP gateway**: server errors and throttles (Critical), and requests rejected by the authorizer or as invalid above `thresholds.gateway_rejections` in 5 minutes (Warning).
+
+Every alarm goes to its Region's alert topic, and its description starts with its severity. A Critical alarm also tells the topic when it's back to OK; a Warning notifies only when it fires. Once for the account:
+
+- the **canary's role**, the account's second named invoker of models besides the gateway role. It may invoke only the watched profiles, and the models behind them only through those profiles; write metrics only to its namespace; and write only to the canary log groups;
+- the **dashboard**: for each Region, its alarms, the canary, Amazon Bedrock calls, errors, throttles, latency and tokens per profile, each watched quota against its value, Web Search and the MCP gateways.
+
+## Using it in a layer
+
+- Pass each Region's alert topic and logs key from the foundation layer, the profile ARNs from the `ai` layer's `inference_profile_arns`, and the gateway ARNs from the gateways layer. Take every name from the naming module.
+- Never name the canary's role among the budget's stop roles, so the canary keeps testing while a hard spend limit holds.
+- List as quotas the Amazon Bedrock token and request quotas of each profile's model and the AgentCore quotas, each with the metrics whose sum per minute is its usage, such as `EstimatedTPMQuotaUsage` for a tokens-per-minute quota or `Invocations` for a requests-per-minute one. A quota raised later moves its thresholds at the next apply.
+- The account's apply role must be allowed to write the canary's role, to pass it to Lambda, and to set the permissions boundary if the account requires one. That boundary must allow the canary's `bedrock:InvokeModel`, `cloudwatch:PutMetricData`, `logs:CreateLogStream` and `logs:PutLogEvents`.
+- The canary's package is built at plan under the root module's `.terraform/build`, so plan and apply in the same working directory.
+- The canary's unit tests run with `python3 -m unittest discover -s canary`, without the AWS SDK.
+
+## Not checked before the first apply
+
+- Whether Amazon Bedrock publishes an application inference profile's metrics with the profile's ARN as `ModelId`. If it uses another value, set the profile's `metric_model_id`; until then the Bedrock alarms see no data and stay OK. The canary's alarms don't depend on it.
+- Web Search's metric names (`SystemErrors`, `Throttles`, `Latency`) and its `Operation` value (`InvokeWebSearch`) follow the other AgentCore tools. AWS doesn't document the dimension sets it publishes them under, so the alarms sum every series of the operation; if a call is counted under more than one set, the counts run high. Check the series after the first calls.
+
+## Scanner exceptions
+
+Each is written at the resource with `#checkov:skip`, and needs a security code owner's approval (STANDARD.md, Exceptions).
+
+| Rule | Resources | Reason | Compensating control | Revisit |
+|---|---|---|---|---|
+| `CKV_AWS_338` (log groups keep a year) | `aws_cloudwatch_log_group.canary` | The canary's logs are application logs, kept 90 days by default. They hold only each run's outcome. | Retention is set in code; CloudWatch keeps the canary's metrics, at lower resolution, for 15 months. | When the period for application logs changes. |
+| `CKV_AWS_50` (tracing) | `aws_lambda_function.canary` | Each run makes one call, and its metrics and log line already record the outcome and the latency. Tracing would add a service the account doesn't otherwise use. | `Success` and `Latency` per run; a Critical alarm when two runs fail or don't report. | If the account starts using tracing. |
+| `CKV_AWS_115` (reserved concurrency) | `aws_lambda_function.canary` | A new account's concurrency can be as low as 10, and Lambda refuses a reservation that leaves fewer than 10 unreserved. | Only the profiles' schedules invoke the function: one run per profile every 5 minutes. | If anything else invokes the function. |
+| `CKV_AWS_116` (dead-letter queue) | `aws_lambda_function.canary` | A failed run isn't retried or kept: the next one comes 5 minutes later. | A run that doesn't report counts as a failure in the Critical alarm. | If a run's input must be kept after a failure. |
+| `CKV_AWS_117` (in a VPC) | `aws_lambda_function.canary` | The account has no VPC. The canary calls the public Amazon Bedrock endpoint, as the installation does, so it tests the same path. | The role may call only the watched profiles, under the account's permissions boundary. | If the account gets a VPC with Amazon Bedrock endpoints. |
+| `CKV_AWS_272` (code signing) | `aws_lambda_function.canary` | The code is this module's source, packaged at plan and reviewed with the module. | The function changes only through the layer's reviewed plan and apply. | If the canary's code comes from outside the module. |
+
+<!-- BEGIN_TF_DOCS -->
+## Requirements
+
+| Name | Version |
+|------|---------|
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | ~> 1.10 |
+| <a name="requirement_archive"></a> [archive](#requirement\_archive) | ~> 2.7 |
+| <a name="requirement_aws"></a> [aws](#requirement\_aws) | ~> 6.0 |
+
+## Providers
+
+| Name | Version |
+|------|---------|
+| <a name="provider_archive"></a> [archive](#provider\_archive) | ~> 2.7 |
+| <a name="provider_aws"></a> [aws](#provider\_aws) | ~> 6.0 |
+
+## Modules
+
+No modules.
+
+## Resources
+
+| Name | Type |
+|------|------|
+| [aws_cloudwatch_dashboard.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_dashboard) | resource |
+| [aws_cloudwatch_event_rule.canary](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_event_rule) | resource |
+| [aws_cloudwatch_event_target.canary](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_event_target) | resource |
+| [aws_cloudwatch_log_group.canary](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_group) | resource |
+| [aws_cloudwatch_metric_alarm.bedrock_latency](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
+| [aws_cloudwatch_metric_alarm.bedrock_server_errors](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
+| [aws_cloudwatch_metric_alarm.bedrock_throttles](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
+| [aws_cloudwatch_metric_alarm.canary_failing](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
+| [aws_cloudwatch_metric_alarm.canary_slow](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
+| [aws_cloudwatch_metric_alarm.gateway](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
+| [aws_cloudwatch_metric_alarm.quota](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
+| [aws_cloudwatch_metric_alarm.web_search](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_metric_alarm) | resource |
+| [aws_iam_role.canary](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
+| [aws_iam_role_policy.canary](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
+| [aws_lambda_function.canary](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_function) | resource |
+| [aws_lambda_function_event_invoke_config.canary](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_function_event_invoke_config) | resource |
+| [aws_lambda_permission.canary](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_permission) | resource |
+| [archive_file.canary](https://registry.terraform.io/providers/hashicorp/archive/latest/docs/data-sources/file) | data source |
+| [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
+| [aws_partition.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/partition) | data source |
+| [aws_servicequotas_service_quota.watched](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/servicequotas_service_quota) | data source |
+
+## Inputs
+
+| Name | Description | Type | Default | Required |
+|------|-------------|------|---------|:--------:|
+| <a name="input_canary"></a> [canary](#input\_canary) | The canary's role, the second named invoker of the account's models; the CloudWatch namespace its metrics go<br/>to; and how long its log groups keep the outcome of each run (90 days, the period for application logs, by default). | <pre>object({<br/>    role_name         = string<br/>    metric_namespace  = optional(string, "AIServices/Canary")<br/>    retention_in_days = optional(number, 90)<br/>  })</pre> | n/a | yes |
+| <a name="input_dashboard_name"></a> [dashboard\_name](#input\_dashboard\_name) | Name of the account's CloudWatch dashboard, which the operators read through their read-only access. | `string` | n/a | yes |
+| <a name="input_permissions_boundary_arn"></a> [permissions\_boundary\_arn](#input\_permissions\_boundary\_arn) | Permissions boundary for the roles, or null for none. The account's apply role may require one on every role it writes. | `string` | n/a | yes |
+| <a name="input_regions"></a> [regions](#input\_regions) | What to watch in each source Region, keyed by Region.<br/>- name\_prefix starts the names of the Region's canary, schedules and alarms.<br/>- alert\_topic\_arn and logs\_key\_arn are the foundation's topic and logs key in that Region.<br/>- profiles are the ai layer's application inference profiles, keyed by a short name. Each gets a canary every 5<br/>  minutes and Bedrock alarms. metric\_model\_id is the ModelId under which Amazon Bedrock publishes the profile's<br/>  metrics (default: the profile's ARN). request\_body, if set, is the InvokeModel body the canary sends, for a model<br/>  without Converse such as an embedding model; otherwise the canary sends a fixed prompt through Converse.<br/>  latency\_target\_ms is the latency above which the canary and the Bedrock latency alarm warn.<br/>- quotas are watched at 80% (Warning) and 95% (Critical) of their current value: the service and quota code, the<br/>  unit the quota counts per (minute or second), and the metrics whose sum per minute is its usage.<br/>- gateways are the MCP gateways' ARNs, keyed by a short name.<br/>- web\_search turns on the alarms on Web Search calls, with the latency above which they warn. | <pre>map(object({<br/>    name_prefix     = string<br/>    alert_topic_arn = string<br/>    logs_key_arn    = string<br/>    profiles = optional(map(object({<br/>      arn               = string<br/>      metric_model_id   = optional(string)<br/>      request_body      = optional(string)<br/>      latency_target_ms = number<br/>    })), {})<br/>    quotas = optional(map(object({<br/>      service_code = string<br/>      quota_code   = string<br/>      per          = optional(string, "minute")<br/>      usage = list(object({<br/>        namespace   = string<br/>        metric_name = string<br/>        dimensions  = map(string)<br/>      }))<br/>    })), {})<br/>    gateways = optional(map(string), {})<br/>    web_search = optional(object({<br/>      latency_target_ms = number<br/>    }))<br/>  }))</pre> | n/a | yes |
+| <a name="input_role_path"></a> [role\_path](#input\_role\_path) | IAM path for the roles and the policy this module creates. An account may put its AI roles and policies under their own path. | `string` | `"/"` | no |
+| <a name="input_thresholds"></a> [thresholds](#input\_thresholds) | Alarm thresholds, besides each profile's latency target and the quotas' fixed 80% and 95%: the Bedrock server-error<br/>rate in percent (Critical); how many 5-minute periods an error or throttling must last to count as sustained; the<br/>AgentCore server errors or throttles per 5 minutes that count (Critical); and the requests per 5 minutes a gateway may<br/>reject, at its authorizer or as invalid, before it warns. | <pre>object({<br/>    bedrock_server_error_percent = optional(number, 5)<br/>    sustained_periods            = optional(number, 3)<br/>    agentcore_errors             = optional(number, 1)<br/>    gateway_rejections           = optional(number, 50)<br/>  })</pre> | `{}` | no |
+
+## Outputs
+
+| Name | Description |
+|------|-------------|
+| <a name="output_alarm_arns"></a> [alarm\_arns](#output\_alarm\_arns) | ARN of every alarm, by Region |
+| <a name="output_canary_function_arns"></a> [canary\_function\_arns](#output\_canary\_function\_arns) | ARN of the canary function in each Region that has profiles |
+| <a name="output_canary_role_arn"></a> [canary\_role\_arn](#output\_canary\_role\_arn) | ARN of the canary's role, the account's second named invoker of models, never stopped by a spend limit |
+| <a name="output_dashboard_arn"></a> [dashboard\_arn](#output\_dashboard\_arn) | ARN of the account's dashboard |
+<!-- END_TF_DOCS -->
