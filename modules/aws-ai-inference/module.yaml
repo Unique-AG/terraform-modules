@@ -1,0 +1,7 @@
+name: aws-ai-inference
+sources:
+  - https://github.com/Unique-AG/terraform-modules/tree/main/modules/aws-ai-inference
+version: 1.0.0-rc.1
+changes:
+  - kind: added
+    description: "Model access in an AI services account: application inference profiles and quota requests per source Region, model invocation logging to a log group and a bucket for large bodies, and the account's budget with an optional hard spend limit that denies model and search calls at 100%."
