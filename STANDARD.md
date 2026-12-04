@@ -3,7 +3,7 @@
 This standard sets the rules for the Terraform code that defines Unique's AWS estate. That code is the AWS modules in this repository and every layer that calls them, in the landing zone and in the installation blueprint. It builds on two guides and adds Unique's own rules:
 
 - [HashiCorp's Terraform style guide](https://developer.hashicorp.com/terraform/language/style) covers layout, naming and formatting.
-- [AWS Prescriptive Guidance: best practices for the Terraform AWS provider](https://web.archive.org/web/20260702045631/https://docs.aws.amazon.com/prescriptive-guidance/latest/terraform-aws-provider-best-practices/introduction.html) covers security, structure and the AWS provider. AWS no longer publishes it at its own address, so the link goes to an archived copy.
+- [AWS Prescriptive Guidance: best practices for the Terraform AWS provider](https://docs.aws.amazon.com/prescriptive-guidance/latest/terraform-aws-provider-best-practices/introduction.html) covers security, structure and the AWS provider.
 
 Where a rule here differs from a guide, the rule here applies. The [design principles](./DESIGN.md) and the [contribution rules](./CONTRIBUTING.md) apply as well. The standard changes by pull request and is reviewed like the code it governs.
 
@@ -13,15 +13,15 @@ Each rule says how it is checked. The **gate** is the set of required checks a p
 
 ### IAC-01 Style and layout
 
-Format with `terraform fmt` and follow the style guide. Put each module in its own directory, with `main.tf`, `variables.tf` and `outputs.tf`, and the `terraform` block in a file of its own. Use snake_case names that don't repeat the resource type.
+Format with `terraform fmt` and follow the style guide. Put each module in its own directory, with `main.tf`, `variables.tf`, `outputs.tf` and a README that terraform-docs generates, and the `terraform` block in a file of its own. Use snake_case names that don't repeat the resource type.
 
-**Checked by:** the gate (`terraform fmt -check`, TFLint) and review (layout).
+**Checked by:** the gate (`terraform fmt -check`, TFLint, terraform-docs) and review (layout).
 
 ### IAC-02 Pinned versions
 
 Every module and layer sets `required_version`, and gives a version constraint for each provider in `required_providers`. A layer commits its `.terraform.lock.hcl`.
 
-A layer calls a module from this repository at a release: the full commit SHA its release tag points to (`?ref=<sha>`), since a tag can be moved and a SHA can't. A comment above the `source` line names the release, so update automation can raise the pin, for example `# renovate: datasource=github-tags depName=aws-naming packageName=unique-ag/terraform-modules currentValue=1.0.0`. A layer never calls a module by branch, by a commit that isn't a release, or as a copy kept in another repository. A module never declares a `provider` block; its caller passes the providers in.
+A layer calls a module from this repository at a release: the full commit SHA its release tag points to (`?ref=<sha>`), since a tag can be moved and a SHA can't. A comment directly above the `source` line names the release, with its fields in this order, so update automation can raise the pin, for example `# renovate: datasource=github-tags depName=aws-naming packageName=unique-ag/terraform-modules currentValue=1.0.0`. A layer never calls a module by branch, by a commit that isn't a release, or as a copy kept in another repository. A module never declares a `provider` block; its caller passes the providers in.
 
 **Checked by:** the gate (TFLint `terraform_required_version`, `terraform_required_providers`, `terraform_module_pinned_source`) and review (the SHA is the one the named release's tag points to).
 
@@ -38,7 +38,7 @@ An input with no value that is right for every caller is required. Don't give it
 
 Expose a module's behaviour as a validated variable instead of hard-coding it inside the module. Use the name other modules already use for the same value, not a synonym.
 
-**Checked by:** the gate (TFLint `terraform_typed_variables`) and review (validations and defaults).
+**Checked by:** the gate (TFLint `terraform_typed_variables`, `terraform_documented_variables`), the plan (each environment's values pass the validations) and review (validations and defaults).
 
 ### IAC-04 No hard-coded accounts or Regions
 
@@ -60,7 +60,7 @@ Define every IAM role, policy and permission set in code, next to what it grants
 
 - Name the actions. Don't use a `*` or `service:*` action, except in a key policy's administration statement.
 - Scope resources to ARNs.
-- Add the conditions the service supports. A statement for a service principal needs `aws:SourceAccount` or `aws:SourceArn`, so the service can't be used as a confused deputy.
+- Add the conditions the service supports. A statement for a service principal needs `aws:SourceAccount` or `aws:SourceArn` where the service sends them, so the service can't be used as a confused deputy; where it doesn't, use the control its documentation gives.
 
 A trust policy names its principals. Don't create IAM users or access keys: people sign in through IAM Identity Center, and pipelines federate through OIDC.
 
@@ -70,7 +70,7 @@ A trust policy names its principals. Don't create IAM users or access keys: peop
 
 Every resource that stores data is encrypted from creation with a customer managed KMS key for its purpose: data, secrets, logs, metrics or state. Define each key in code, with rotation on and its key policy in code (IAC-05).
 
-Traffic to a resource uses TLS only. Where the service supports a resource policy, add one that denies requests whose `aws:SecureTransport` is `false` (a `Bool` condition, not `BoolIfExists` or `Null`: AWS services calling on your behalf may omit the key, and their requests must still pass).
+Traffic to a resource uses TLS only. Where the service supports a resource policy, add one that denies requests whose `aws:SecureTransport` is `false`.
 
 A module turns encryption on by default, and either takes the key as an input or creates it. It has no input that turns encryption off.
 
@@ -135,7 +135,7 @@ A rename or move uses a `moved` block, so the plan shows a move instead of a rep
 
 Look objects up by exact name with a singular data source. Never turn a failed lookup into a default value that drives `count` or `for_each`.
 
-**Checked by:** review of the plan posted on the pull request.
+**Checked by:** review of the code (`prevent_destroy`) and of the plan posted on the pull request (moves, not replacements).
 
 ### IAC-12 Tests for every module
 
@@ -169,14 +169,14 @@ Every repository that holds this code has one required status check, the gatekee
 | Check | What it shows | Rules |
 | --- | --- | --- |
 | `terraform fmt -check` | The code is formatted | IAC-01 |
-| `terraform validate`, on each layer and on each example of a module | The configuration is valid: syntax, references and argument types | IAC-02, IAC-03, IAC-12 |
-| TFLint | Variables are typed, versions and module sources are pinned, and nothing declared goes unused | IAC-01, IAC-02, IAC-03 |
+| `terraform validate`, on each layer and on each example of a module | The configuration is valid: syntax, references and argument types | IAC-12 |
+| TFLint | Variables are typed and documented, versions and module sources are pinned, and nothing declared goes unused | IAC-01, IAC-02, IAC-03 |
 | trivy and checkov, with the repository's custom checks | IAM, encryption and other configuration meet the rules | IAC-05, IAC-06 |
 | `terraform test` (modules) | Validations and each main path behave as intended | IAC-12 |
-| terraform-docs (modules) | Each module's README matches its inputs and outputs | IAC-03 |
+| terraform-docs (modules) | Each module's README matches its inputs and outputs | IAC-01 |
 | A plan of every affected layer with each environment's variables, posted on the pull request (layers) | What applying the change does, and that each environment's values pass the validations | IAC-03, IAC-11, in review |
 
-The scanners report to GitHub code scanning, and a new alert at high severity or above blocks the merge. Secret scanning with push protection runs on every repository (IAC-07).
+trivy fails the gate on a finding at high severity or above, and checkov on any failed check. Secret scanning with push protection runs on every repository (IAC-07).
 
 ### Review
 
