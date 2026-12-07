@@ -33,5 +33,5 @@ jobs:
           terraform_version: 1.14.9
           terraform_wrapper: false
 
-      - name: TFLint, trivy, checkov and terraform test
+      - name: shellcheck, actionlint, TFLint, trivy, checkov and terraform test
         run: ./scripts/aws-checks.sh

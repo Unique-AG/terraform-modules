@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: Proprietary
 # SPDX-SnippetCopyrightText: 2026 © Unique AG
 # SPDX-SnippetEnd
-# Checks each modules/aws-* against AWS-STANDARD.md: TFLint, trivy (blocking at high and above),
-# checkov with .github/checkov/aws, and terraform test. tf.validate.yaml covers fmt, docs, examples.
+# Lints its scripts and workflow, then checks modules/aws-* against AWS-STANDARD.md with TFLint, trivy
+# (blocking at high and above), checkov and terraform test. tf.validate.yaml covers fmt, docs, examples.
 set -euo pipefail
 shopt -s nullglob
 
@@ -25,6 +25,11 @@ if ! docker run --rm -v "$REPO_ROOT:/workdir" --entrypoint test "$CHECKOV_IMAGE"
   echo "::error::docker can't see ${REPO_ROOT}; share the path with docker and run again"
   exit 1
 fi
+
+# actionlint also runs shellcheck on the workflow's run blocks.
+echo "shellcheck and actionlint"
+in_docker --entrypoint shellcheck "$ACTIONLINT_IMAGE" -x scripts/aws-checks.sh scripts/images.sh
+in_docker "$ACTIONLINT_IMAGE" .github/workflows/aws.validate.yaml
 
 # Every custom check passes in tests/pass, which fails nothing, and fails in tests/fail,
 # so a check that stops matching can't pass the modules unnoticed.

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Proprietary
 # SPDX-SnippetCopyrightText: 2026 © Unique AG
 # SPDX-SnippetEnd
-# Scanner images from .github/images/docker-compose.yml, which Dependabot keeps up to date.
+# Scanner and linter images from .github/images/docker-compose.yml, which Dependabot keeps up to date.
 # The scripts that source this file use the variables.
 IMAGES_FILE="$(dirname "${BASH_SOURCE[0]}")/../.github/images/docker-compose.yml"
 image() {
@@ -13,4 +13,5 @@ image() {
   printf '%s\n' "$ref"
 }
 # shellcheck disable=SC2034
-TRIVY_IMAGE=$(image trivy) && CHECKOV_IMAGE=$(image checkov) && TFLINT_IMAGE=$(image tflint) || exit 1
+TRIVY_IMAGE=$(image trivy) && CHECKOV_IMAGE=$(image checkov) && TFLINT_IMAGE=$(image tflint) &&
+  ACTIONLINT_IMAGE=$(image actionlint) || exit 1

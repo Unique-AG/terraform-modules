@@ -1,4 +1,4 @@
-# The scanner images scripts/images.sh reads, pinned by tag and digest. Nothing runs this
+# The scanner and linter images scripts/images.sh reads, pinned by tag and digest. Nothing runs this
 # file; it's here so Dependabot raises a pull request when an image has a new release.
 services:
   trivy:
@@ -7,3 +7,5 @@ services:
     image: bridgecrew/checkov:3.3.16@sha256:7407699a91a556849ae66e05c3753f58cf0ce922aa6ddfac7839aad4f390c016
   tflint:
     image: ghcr.io/terraform-linters/tflint:v0.65.0@sha256:2788f4d4fc663c0e953b011b01bf443fe5bfce7587ee916e588e6057b85d6359
+  actionlint:
+    image: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
