@@ -240,5 +240,6 @@ resource "aws_bedrock_model_invocation_logging_configuration" "this" {
     aws_iam_role_policy.invocation_logging,
     aws_s3_bucket_policy.invocation_bodies,
     aws_s3_bucket_server_side_encryption_configuration.invocation_bodies,
+    aws_s3_bucket_lifecycle_configuration.invocation_bodies,
   ]
 }
