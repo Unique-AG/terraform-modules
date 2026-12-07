@@ -16,7 +16,7 @@ cd "$REPO_ROOT"
 CUSTOM_CHECKS=CKV_UQ_AWS_1,CKV_UQ_AWS_2,CKV2_UQ_AWS_3,CKV_UQ_AWS_4
 
 in_docker() {
-  docker run --rm -v "$REPO_ROOT:/workdir" -w /workdir "$@"
+  docker run --rm -e PYTHONDONTWRITEBYTECODE=1 -v "$REPO_ROOT:/workdir" -w /workdir "$@"
 }
 
 # checkov and trivy skip a directory they can't see and still exit 0, so make sure
@@ -96,11 +96,15 @@ for module in "${modules[@]}"; do
 
   # IAC-12: tests run without cloud credentials, so a local run can't apply anything either.
   echo "terraform test"
-  terraform -chdir="$module" init -backend=false -input=false
+  # init writes a lock file into the module, which terraform-docs would read; remove it afterwards.
+  trap 'rm -f "$module/.terraform.lock.hcl"' EXIT
+  terraform -chdir="$module" init -backend=false -input=false -upgrade
   env -i PATH="$PATH" HOME="$HOME" ${TF_DATA_DIR:+TF_DATA_DIR="$TF_DATA_DIR"} \
     ${TF_CLI_CONFIG_FILE:+TF_CLI_CONFIG_FILE="$TF_CLI_CONFIG_FILE"} \
     AWS_CONFIG_FILE=/dev/null AWS_SHARED_CREDENTIALS_FILE=/dev/null \
     AWS_EC2_METADATA_DISABLED=true terraform -chdir="$module" test
+  rm -f "$module/.terraform.lock.hcl"
+  trap - EXIT
 
   echo "::endgroup::"
 done

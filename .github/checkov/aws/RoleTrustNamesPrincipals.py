@@ -197,13 +197,13 @@ class RoleTrustNamesPrincipals(BaseResourceCheck):
             results = [
                 names_principals(operator, v)
                 for operator, block in blocks
-                if isinstance(block, dict)
+                if isinstance(block, dict) and could_name(operator)
                 for k, v in block.items()
                 if k.lower() == "aws:principalarn"
             ]
             judged = [r for r in results if r is not None]
             # An unresolved Condition, value, or block or key whose operator could name principals, passes
-            # unjudged, unless a resolved aws:PrincipalArn block judges the statement.
+            # unjudged, unless a resolved Equals or Like aws:PrincipalArn block judges the statement.
             unresolved = None in results or not isinstance(condition, dict) or any(
                 could_name(op) and (not isinstance(b, dict) or any(may_name_principals(k) for k in b))
                 for op, b in blocks
@@ -238,7 +238,7 @@ class PolicyDocumentTrustNamesPrincipals(BaseDataCheck):
                 if not isinstance(c, dict):
                     continue
                 test, key = test_and_key(c)
-                if key.lower() == "aws:principalarn":
+                if key.lower() == "aws:principalarn" and could_name(test):
                     # A block checkov resolved to [] keeps the merged values unresolved.
                     merged.setdefault(test, []).extend(flatten(c.get("values", [])) or ["${}"])
                 elif may_name_principals(key):

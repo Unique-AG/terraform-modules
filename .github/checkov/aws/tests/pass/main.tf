@@ -461,3 +461,40 @@ resource "aws_iam_role" "root_with_colon_role_path" {
     }]
   })
 }
+
+# A Not operator names no one, so it can't outweigh an allow-list checkov can't resolve.
+resource "aws_iam_role" "root_with_unresolved_allow_and_resolved_deny" {
+  name = "pass-root-unresolved-allow-resolved-deny"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { AWS = "arn:aws:iam::111122223333:root" }
+      Condition = {
+        ArnLike    = { "aws:PrincipalArn" = var.principal_arns }
+        ArnNotLike = { "aws:PrincipalArn" = "arn:aws:iam::111122223333:role/blocked" }
+      }
+    }]
+  })
+}
+
+data "aws_iam_policy_document" "root_with_unresolved_allow_and_resolved_deny" {
+  statement {
+    actions = ["sts:AssumeRole"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::111122223333:root"]
+    }
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = var.principal_arns
+    }
+    condition {
+      test     = "ArnNotLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:aws:iam::111122223333:role/blocked"]
+    }
+  }
+}
