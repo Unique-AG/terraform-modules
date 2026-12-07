@@ -98,6 +98,11 @@ variable "search" {
     condition     = lower(var.search.role_name) != lower(var.gateway.role_name)
     error_message = "search.role_name and gateway.role_name must differ, ignoring case, as IAM role names do."
   }
+
+  validation {
+    condition     = var.search.service_account != var.gateway.service_account
+    error_message = "search.service_account and gateway.service_account must differ, so one workload can't assume both roles."
+  }
 }
 
 variable "permissions_boundary_arn" {

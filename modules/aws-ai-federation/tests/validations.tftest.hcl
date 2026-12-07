@@ -235,3 +235,17 @@ run "search_rejects_the_gateway_role_name_in_another_case" {
 
   expect_failures = [var.search]
 }
+
+run "search_rejects_the_gateway_service_account" {
+  command = plan
+
+  variables {
+    search = {
+      role_name       = "iam-ac-demo-prod-euc2-ai-search"
+      service_account = "system:litellm"
+      regions         = ["us-east-1"]
+    }
+  }
+
+  expect_failures = [var.search]
+}
