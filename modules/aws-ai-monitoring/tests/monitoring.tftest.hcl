@@ -17,6 +17,10 @@ mock_provider "aws" {
     defaults = { arn = "arn:aws:iam::123456789012:role/ai/iam-ac-demo-prod-use1-ai-role" }
   }
 
+  mock_resource "aws_iam_policy" {
+    defaults = { arn = "arn:aws:iam::123456789012:policy/ai/iam-ac-demo-prod-use1-ai-chatbot-notifications" }
+  }
+
   mock_resource "aws_lambda_function" {
     defaults = { arn = "arn:aws:lambda:us-east-1:123456789012:function:ac-demo-prod-use1-ai-canary" }
   }
@@ -74,6 +78,11 @@ variables {
         mcp = "arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/ac-demo-prod-use1-mcp-abcdefghij"
       }
       web_search = { latency_target_ms = 3000 }
+      data_events = {
+        trail_name  = "ac-demo-prod-use1-ai-data-events"
+        bucket_name = "s3-org-log-archive-data-events-210987654321"
+        kms_key_arn = "arn:aws:kms:us-east-1:210987654321:key/00000000-0000-0000-0000-000000000009"
+      }
     }
     "us-west-2" = {
       name_prefix     = "ac-demo-prod-usw2-ai"
@@ -299,6 +308,90 @@ run "agentcore_alarms" {
       aws_cloudwatch_metric_alarm.gateway["us-east-1/mcp/rejections"].evaluation_periods == 1
     )
     error_message = "Each gateway should alarm on its errors and throttles, and warn on rejections above the threshold."
+  }
+}
+
+run "data_events_go_to_the_central_store" {
+  command = plan
+
+  assert {
+    condition = (
+      keys(aws_cloudtrail.data_events) == ["us-east-1"] &&
+      aws_cloudtrail.data_events["us-east-1"].s3_bucket_name == "s3-org-log-archive-data-events-210987654321" &&
+      aws_cloudtrail.data_events["us-east-1"].enable_log_file_validation &&
+      !aws_cloudtrail.data_events["us-east-1"].is_multi_region_trail
+    )
+    error_message = "Only a Region with data_events should have a trail, to the store, with log file validation."
+  }
+
+  assert {
+    condition = toset(flatten([
+      for selector in aws_cloudtrail.data_events["us-east-1"].advanced_event_selector : [
+        for field in selector.field_selector : field.equals if field.field == "resources.type"
+      ]
+    ])) == toset(["AWS::BedrockAgentCore::Gateway", "AWS::BedrockAgentCore::WebSearch"])
+    error_message = "The trail should record the gateway and Web Search data events."
+  }
+
+  assert {
+    condition = alltrue([
+      for selector in aws_cloudtrail.data_events["us-east-1"].advanced_event_selector :
+      anytrue([for field in selector.field_selector : field.field == "eventCategory" && field.equals == tolist(["Data"])])
+    ])
+    error_message = "The trail should record data events only."
+  }
+}
+
+run "no_slack_channel_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(aws_chatbot_slack_channel_configuration.alerts) == 0 && length(aws_iam_role.slack) == 0
+    error_message = "Without slack, nothing for Slack should be created."
+  }
+}
+
+run "slack_channel_reads_alarms_only" {
+  command = plan
+
+  variables {
+    slack = {
+      configuration_name = "ac-demo-prod-ai-alerts"
+      team_id            = "T0123ABCDE"
+      channel_id         = "C0123ABCDE"
+      role_name          = "iam-ac-demo-prod-use1-ai-chatbot"
+      policy_name        = "iam-ac-demo-prod-use1-ai-chatbot-notifications"
+    }
+  }
+
+  assert {
+    condition = (
+      aws_chatbot_slack_channel_configuration.alerts[0].region == "eu-west-1" &&
+      aws_chatbot_slack_channel_configuration.alerts[0].user_authorization_required &&
+      aws_chatbot_slack_channel_configuration.alerts[0].logging_level == "ERROR" &&
+      aws_chatbot_slack_channel_configuration.alerts[0].guardrail_policy_arns == tolist([aws_iam_policy.slack[0].arn])
+    )
+    error_message = "The channel should run in eu-west-1, require user authorisation, log errors only, and carry the alarm-read guardrail."
+  }
+
+  assert {
+    condition = toset(aws_chatbot_slack_channel_configuration.alerts[0].sns_topic_arns) == toset([
+      "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts",
+      "arn:aws:sns:us-west-2:123456789012:ac-demo-prod-usw2-ai-alerts",
+    ])
+    error_message = "The channel should take every Region's alert topic."
+  }
+
+  assert {
+    condition = toset(flatten([for statement in jsondecode(aws_iam_policy.slack[0].policy).Statement : statement.Action])) == toset([
+      "cloudwatch:DescribeAlarms", "cloudwatch:GetMetricData", "cloudwatch:GetMetricWidgetImage",
+    ])
+    error_message = "The channel's policy should allow alarm reads and charts only."
+  }
+
+  assert {
+    condition     = aws_iam_role.slack[0].path == "/ai/" && aws_iam_role.slack[0].permissions_boundary == var.permissions_boundary_arn && aws_iam_policy.slack[0].path == "/ai/"
+    error_message = "The channel's role and policy should sit on the role path, the role under the boundary."
   }
 }
 
