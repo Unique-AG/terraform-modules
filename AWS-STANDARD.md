@@ -95,7 +95,7 @@ Each of these stores its value in state, so don't use it for a secret:
 
 This rule implements Unique's decision record ADR-007, No Secrets in Terraform State.
 
-**Checked by:** GitHub secret scanning with push protection, which blocks a push that contains a known secret pattern, and review (code and state).
+**Checked by:** GitHub secret scanning with push protection, which blocks a push that contains a supported secret pattern, within GitHub's scanning limits, and review (code and state).
 
 ### IAC-08 Interfaces between layers
 
@@ -130,7 +130,7 @@ CloudFormation never manages a resource Terraform does. No `local-exec` provisio
 
 Accounts and resources that hold data set `prevent_destroy`: KMS keys, buckets that hold data, log groups and databases.
 
-A rename or move uses a `moved` block, so the plan shows a move instead of a replacement. A layer adopts an existing resource with an `import` block, since Terraform allows them only in a root configuration, and removes the block once it's applied.
+A rename or move uses a `moved` block, so the plan shows a move instead of a replacement. A layer adopts an existing resource with an `import` block, since Terraform allows them only in a root configuration, and removes the block once every environment's state has applied it.
 
 Look objects up by exact name with a singular data source. Never turn a failed lookup into a default value that drives `count` or `for_each`.
 
