@@ -1,6 +1,8 @@
 # AgentCore data events, the calls to the MCP gateways and Web Search, to the central store in
 # the same Region, for an account whose organisation trail records management events.
 
+#trivy:ignore:AVD-AWS-0014
+#trivy:ignore:AVD-AWS-0162
 resource "aws_cloudtrail" "data_events" {
   #checkov:skip=CKV_AWS_67: one trail per source Region, for its data events only; see the README's exceptions
   #checkov:skip=CKV_AWS_252: no delivery notifications; see the README's exceptions
