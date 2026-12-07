@@ -55,12 +55,13 @@ def handler(event, _context):
         error = type(exc).__name__
     latency_ms = (time.monotonic() - started) * 1000
 
+    # Logged before the metrics, so a run whose metrics fail to publish still leaves its outcome.
+    outcome = {"profile": profile, "success": error is None, "latency_ms": round(latency_ms), "error": error}
+    print(json.dumps(outcome))
+
     dimensions = [{"Name": "Profile", "Value": profile}]
     metrics = [{"MetricName": "Success", "Dimensions": dimensions, "Value": 0 if error else 1, "Unit": "Count"}]
     if error is None:
         metrics.append({"MetricName": "Latency", "Dimensions": dimensions, "Value": latency_ms, "Unit": "Milliseconds"})
     cloudwatch.put_metric_data(Namespace=METRIC_NAMESPACE, MetricData=metrics)
-
-    outcome = {"profile": profile, "success": error is None, "latency_ms": round(latency_ms), "error": error}
-    print(json.dumps(outcome))
     return outcome

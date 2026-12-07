@@ -1,6 +1,8 @@
 """Unit tests for index.py: python3 -m unittest discover -s <this directory>.
 The AWS SDK is replaced by stubs, so the tests run without it."""
 
+import contextlib
+import io
 import json
 import os
 import sys
@@ -66,11 +68,14 @@ class Bedrock:
 
 
 class CloudWatch:
-    def __init__(self):
+    def __init__(self, error=None):
         self.calls = []
+        self.error = error
 
     def put_metric_data(self, **kwargs):
         self.calls.append(kwargs)
+        if self.error:
+            raise self.error
 
 
 class Canary(unittest.TestCase):
@@ -114,6 +119,15 @@ class Canary(unittest.TestCase):
     def test_the_log_line_holds_no_content(self):
         outcome, _ = self.run_canary(Bedrock())
         self.assertEqual(set(outcome), {"profile", "success", "latency_ms", "error"})
+
+    def test_the_outcome_is_logged_when_the_metrics_fail(self):
+        index.bedrock = Bedrock()
+        index.cloudwatch = CloudWatch(error=ClientError("AccessDeniedException"))
+        log = io.StringIO()
+        with contextlib.redirect_stdout(log), self.assertRaises(ClientError):
+            index.handler({"profile": "nova-pro", "profile_arn": PROFILE_ARN}, None)
+        logged = json.loads(log.getvalue())
+        self.assertEqual((logged["profile"], logged["success"], logged["error"]), ("nova-pro", True, None))
 
 
 if __name__ == "__main__":
