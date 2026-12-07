@@ -7,7 +7,7 @@ This standard sets the rules for the Terraform code that defines Unique's AWS es
 
 Where a rule here differs from a guide, the rule here applies. The [design principles](./DESIGN.md) and the [contribution rules](./CONTRIBUTING.md) apply as well. The standard changes by pull request and is reviewed like the code it governs.
 
-Each rule says how it is checked. The **gate** is the set of required checks a pull request passes before it can merge. **Review** is the approval of a code owner who isn't the author. The gate checks every rule a tool can check, and review covers the rest.
+Each rule says how it is checked. The **gate** is the set of required checks a pull request passes before it can merge. **Review** is the approval of a code owner who isn't the author. The gate checks what its tools can check, and review covers the rest.
 
 ## Rules
 
@@ -38,7 +38,7 @@ An input with no value that is right for every caller is required, as [explicitn
 
 Expose a module's behaviour as a validated variable instead of hard-coding it inside the module. Use the name other modules already use for the same value, not a synonym.
 
-**Checked by:** the gate (TFLint `terraform_typed_variables`, and `terraform_documented_variables` for modules), the plan (each environment's values pass the validations) and review (validations, defaults, and descriptions in layers).
+**Checked by:** the gate (`terraform validate`, TFLint `terraform_typed_variables`, and `terraform_documented_variables` for modules), the plan (each environment's values pass the validations) and review (validations, defaults, and descriptions in layers).
 
 ### IAC-04 No hard-coded accounts or Regions
 
@@ -70,7 +70,7 @@ A trust policy names its principals. Don't create IAM users or access keys: peop
 
 ### IAC-06 Encryption by default
 
-Every resource that stores data is encrypted from creation with a customer managed KMS key for its purpose: data, secrets, logs, metrics or state. Define each key in code, with rotation on and its key policy in code (IAC-05).
+Every resource that stores data is encrypted from creation with a customer managed KMS key for its purpose: data, secrets, logs, metrics or state. Define each key in code, with rotation on and its key policy in code (IAC-05). Where the service accepts only Amazon S3 managed keys, such as a bucket that receives S3 server access logs or Application Load Balancer access logs, use SSE-S3 and record it as an exception.
 
 Traffic to a resource uses TLS only. Where the service supports a resource policy, add one that denies requests whose `aws:SecureTransport` is `false`.
 
@@ -95,7 +95,7 @@ Each of these stores its value in state, so don't use it for a secret:
 
 This rule implements Unique's decision record ADR-007, No Secrets in Terraform State.
 
-**Checked by:** the gate (GitHub secret scanning with push protection) and review.
+**Checked by:** GitHub secret scanning with push protection, which blocks a push that contains a known secret pattern, and review (code and state).
 
 ### IAC-08 Interfaces between layers
 
@@ -130,7 +130,7 @@ CloudFormation never manages a resource Terraform does. No `local-exec` provisio
 
 Accounts and resources that hold data set `prevent_destroy`: KMS keys, buckets that hold data, log groups and databases.
 
-A rename or move uses a `moved` block, so the plan shows a move instead of a replacement. To adopt an existing resource, use an `import` block, and remove the block once it's applied.
+A rename or move uses a `moved` block, so the plan shows a move instead of a replacement. A layer adopts an existing resource with an `import` block, since Terraform allows them only in a root configuration, and removes the block once it's applied.
 
 Look objects up by exact name with a singular data source. Never turn a failed lookup into a default value that drives `count` or `for_each`.
 
@@ -145,7 +145,7 @@ Every module has `terraform test` files under `tests/`. They run without cloud c
 
 Every module also has an example under `examples/`, which the gate initialises and validates.
 
-**Checked by:** the gate (`terraform test` and the examples).
+**Checked by:** the gate (`terraform test` and the examples) and review (a test for each validation and main path).
 
 ### Exceptions
 
@@ -168,22 +168,27 @@ Every repository that holds this code has one required status check, the gatekee
 | Check | What it shows | Rules |
 | --- | --- | --- |
 | `terraform fmt -check` | The code is formatted | IAC-01 |
-| `terraform validate`, on each layer and on each example of a module | The configuration is valid: syntax, references and argument types | IAC-12 |
+| `terraform validate`, on each layer and on each example of a module | The configuration is valid: syntax, references and argument types | IAC-03, IAC-12 |
 | TFLint | Variables are typed (and, in modules, documented), versions and module sources are pinned, and nothing declared goes unused | IAC-01, IAC-02, IAC-03 |
 | trivy and checkov, with the repository's custom checks | IAM, encryption and other configuration meet the rules | IAC-05, IAC-06 |
 | `terraform test` (modules) | Validations and each main path behave as intended | IAC-12 |
 | terraform-docs (modules) | Each module's README matches its inputs and outputs | IAC-01 |
 | A plan of every affected layer with each environment's variables, posted on the pull request (layers) | What applying the change does, and that each environment's values pass the validations | IAC-03, IAC-11, in review |
 
-trivy fails the gate on a finding at high severity or above, and checkov on any failed check. Secret scanning with push protection runs on every repository (IAC-07).
+trivy fails the gate on a finding at high severity or above, and checkov on any failed check. Secret scanning with push protection runs on every repository, on each push rather than as a pull request check (IAC-07).
 
 ### Review
 
 A code owner who isn't the author approves every change, and approves again after any new push.
 
-Before approving, the reviewer reads the plan and checks the rules the gate can't check:
+Before approving, the reviewer reads the plan and checks what the gate can't:
 
-- IAC-03: validations and defaults
+- IAC-01: layout
+- IAC-02: the SHA is the one the named release's tag points to
+- IAC-03: validations, defaults, and descriptions in layers
 - IAC-04
-- IAC-07: state
+- IAC-05: statements the scanners don't cover
+- IAC-06: the key for each purpose
+- IAC-07: secrets in code and state
 - IAC-08 to IAC-11
+- IAC-12: a test for each validation and main path
