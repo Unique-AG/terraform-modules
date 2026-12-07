@@ -40,7 +40,3 @@ misconfigurations:
     statement: Not used so far in default settings - will be added in https://github.com/Unique-AG/terraform-modules/issues/54
     paths:
       - modules/azure-kubernetes-service/main.tf
-  - id: AVD-AWS-0066 # https://avd.aquasec.com/misconfig/avd-aws-0066 - Lambda tracing
-    statement: Design decision, the canary makes one call per run and its metrics and log line already record the outcome and the latency
-    paths:
-      - modules/aws-ai-monitoring/canary.tf

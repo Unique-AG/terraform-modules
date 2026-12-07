@@ -114,6 +114,7 @@ resource "aws_cloudwatch_log_group" "canary" {
   }
 }
 
+#trivy:ignore:AVD-AWS-0066
 resource "aws_lambda_function" "canary" {
   #checkov:skip=CKV_AWS_50: no tracing; see the README's exceptions
   #checkov:skip=CKV_AWS_115: no reserved concurrency; see the README's exceptions
