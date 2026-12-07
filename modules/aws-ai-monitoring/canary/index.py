@@ -1,9 +1,5 @@
-"""Canary of an AI services account.
-
-Each run calls one application inference profile once with a fixed request, then records
-Success (1 or 0) and, on success, Latency in milliseconds, with the dimension Profile. It logs
-the outcome, never the request or the answer.
-"""
+"""Canary of an AI services account: each run calls one application inference profile once.
+It logs the outcome, never the request or the answer."""
 
 import json
 import os

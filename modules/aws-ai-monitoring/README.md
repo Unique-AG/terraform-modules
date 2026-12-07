@@ -4,7 +4,7 @@ Monitoring of an AI services account. It is the account's `monitoring` layer and
 
 The module creates, in each source Region it's given:
 
-- a **canary**: a Python function that a schedule per application inference profile runs every 5 minutes. Each run calls the profile once with a fixed request, through Converse or, for a model without it such as an embedding model, InvokeModel with the given body. It records `Success` and `Latency` in its own CloudWatch namespace, with the dimension `Profile`, and logs the outcome, never the request or the answer, to a log group under the logs key;
+- a **canary**: a Python function that a schedule per application inference profile runs every 5 minutes. Each run calls the profile once with a fixed request, through Converse or, for a model without it such as an embedding model, InvokeModel with the given body. It records `Success` (1 or 0) and, for a run that answers, `Latency` in milliseconds, in its own CloudWatch namespace, with the dimension `Profile`, and logs the outcome, never the request or the answer, to a log group under the logs key;
 - **alarms on the canary**: Critical when two runs in a row fail or the canary stops reporting, Warning when two in a row answer slower than the profile's latency target;
 - **alarms on Amazon Bedrock**, per profile, read under the profile's ID, which Amazon Bedrock publishes as `ModelId`: the server-error rate and throttling, Critical when they last `thresholds.sustained_periods` periods of 5 minutes; the 95th percentile of latency above the profile's latency target, Warning;
 - **alarms on quotas**: Warning at 80% and Critical at 95% of the quota's current value, with usage taken as the sum per minute of the quota's metrics (per second for a quota counted per second);

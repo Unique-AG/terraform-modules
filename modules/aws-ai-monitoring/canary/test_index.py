@@ -1,7 +1,5 @@
 """Unit tests for index.py: python3 -m unittest discover -s <this directory>.
-
-The AWS SDK is replaced by stubs, so the tests run without it.
-"""
+The AWS SDK is replaced by stubs, so the tests run without it."""
 
 import json
 import os
