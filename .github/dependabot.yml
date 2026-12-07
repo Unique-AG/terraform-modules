@@ -14,3 +14,10 @@ updates:
       - modules/**/*
     schedule:
       interval: weekly
+
+  - package-ecosystem: docker-compose
+    cooldown:
+      default-days: 14
+    directory: /.github/images
+    schedule:
+      interval: weekly
