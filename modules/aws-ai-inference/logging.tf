@@ -26,6 +26,7 @@ resource "aws_cloudwatch_log_group" "invocations" {
   }
 }
 
+#trivy:ignore:AVD-AWS-0089
 resource "aws_s3_bucket" "invocation_bodies" {
   #checkov:skip=CKV_AWS_18: no server access logs; see the README's exceptions
   #checkov:skip=CKV_AWS_144: invocation content stays in its Region; see the README's exceptions

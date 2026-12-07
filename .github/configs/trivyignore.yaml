@@ -1,9 +1,5 @@
 # errors log something like "https://avd.aquasec.com/misconfig/avd-azu-0015", from that you can derive this id
 misconfigurations:
-  - id: AVD-AWS-0089 # https://avd.aquasec.com/misconfig/avd-aws-0089 - S3 bucket logging
-    statement: Design decision, only Amazon Bedrock writes to the invocation log bucket and the module isn't given a bucket for access logs
-    paths:
-      - modules/aws-ai-inference/logging.tf
   - id: AVD-AZU-0013 # https://avd.aquasec.com/misconfig/avd-azu-0013 - Specify Network Acl
     statement: Example value
     paths:
