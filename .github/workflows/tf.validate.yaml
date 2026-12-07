@@ -7,7 +7,6 @@ on:
       - modules/**/*.tf
       - .github/workflows/tf.validate.yaml
       - .github/configs/**
-      - .github/images/**
       - scripts/**
 
 permissions:
