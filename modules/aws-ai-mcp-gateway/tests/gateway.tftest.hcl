@@ -109,7 +109,7 @@ run "service_role_trusts_only_this_gateway" {
     condition = (
       jsondecode(aws_iam_role.service.assume_role_policy).Statement[0].Principal.Service == "bedrock-agentcore.amazonaws.com" &&
       jsondecode(aws_iam_role.service.assume_role_policy).Statement[0].Condition.StringEquals["aws:SourceAccount"] == "123456789012" &&
-      jsondecode(aws_iam_role.service.assume_role_policy).Statement[0].Condition.ArnLike["aws:SourceArn"] == "arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/ac-demo-prod-use1-ai-mcp-*"
+      jsondecode(aws_iam_role.service.assume_role_policy).Statement[0].Condition.ArnLike["aws:SourceArn"] == "arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/ac-demo-prod-use1-ai-mcp-??????????"
     )
     error_message = "The service role should trust only AgentCore acting for this gateway."
   }
@@ -146,7 +146,7 @@ run "service_role_calls_only_the_approved_tools_and_the_data_key" {
       if s.Sid == "GrantTheDataKeyForThisGateway"
       && s.Condition.StringEquals["kms:GrantConstraintType"] == "EncryptionContextSubset"
       && s.Condition["ForAllValues:StringEquals"]["kms:GrantOperations"] == ["Decrypt", "GenerateDataKey"]
-      && s.Condition.StringLike["kms:EncryptionContext:aws:bedrock-agentcore-gateway:arn"] == "arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/ac-demo-prod-use1-ai-mcp-*"
+      && s.Condition.StringLike["kms:EncryptionContext:aws:bedrock-agentcore-gateway:arn"] == "arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/ac-demo-prod-use1-ai-mcp-??????????"
     ]) != null
     error_message = "Grants on the data key should be only for this gateway and only for Decrypt and GenerateDataKey."
   }
