@@ -37,12 +37,6 @@ module "mcp_gateway" {
 
   service_role_name        = "iam-ac-demo-prod-use1-ai-mcp-gateway"
   permissions_boundary_arn = null
-
-  logs = {
-    log_group_name = "/aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/ac-demo-prod-use1-ai-mcp"
-    logs_key_arn   = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-    delivery_name  = "ac-demo-prod-use1-ai-mcp-logs"
-  }
 }
 
 output "gateway_url" {

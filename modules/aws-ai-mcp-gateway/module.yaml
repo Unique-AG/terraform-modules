@@ -4,4 +4,4 @@ sources:
 version: 1.0.0-rc.1
 changes:
   - kind: added
-    description: "The MCP gateway of an AI services account: an AgentCore gateway with a JWT authorizer for the installation's Zitadel, the approved tools as targets (Web Search first), rate limits per target and per user, and its logs under the account's keys."
+    description: "The MCP gateway of an AI services account: an AgentCore gateway with a JWT authorizer for the installation's Zitadel, the approved tools as targets (Web Search first), and rate limits per target and per user. It keeps no application logs, as they would hold request and response bodies."

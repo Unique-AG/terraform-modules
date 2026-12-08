@@ -138,36 +138,3 @@ variable "permissions_boundary_arn" {
   }
 }
 
-variable "logs" {
-  description = <<-EOT
-    Where the gateway's application logs go: a log group under the foundation's logs key, named under /aws/vendedlogs/
-    as AgentCore requires, kept 90 days by default as they can hold content; and the name of the log
-    delivery (its source and destination).
-  EOT
-  type = object({
-    log_group_name    = string
-    logs_key_arn      = string
-    delivery_name     = string
-    retention_in_days = optional(number, 90)
-  })
-
-  validation {
-    condition     = startswith(var.logs.log_group_name, "/aws/vendedlogs/") && can(regex("^[.\\-_/#A-Za-z0-9]{1,512}$", var.logs.log_group_name))
-    error_message = "logs.log_group_name must start with /aws/vendedlogs/ and hold only letters, digits or . - _ / #."
-  }
-
-  validation {
-    condition     = can(regex("^arn:aws[a-z-]*:kms:[a-z0-9-]+:[0-9]{12}:key/[a-f0-9-]{36}$", var.logs.logs_key_arn))
-    error_message = "logs.logs_key_arn must be a KMS key ARN, not an alias."
-  }
-
-  validation {
-    condition     = can(regex("^[\\w-]{1,60}$", var.logs.delivery_name))
-    error_message = "logs.delivery_name must be 1 to 60 letters, digits, underscores or hyphens."
-  }
-
-  validation {
-    condition     = contains([1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653], var.logs.retention_in_days)
-    error_message = "logs.retention_in_days must be a period CloudWatch Logs offers, such as 90."
-  }
-}

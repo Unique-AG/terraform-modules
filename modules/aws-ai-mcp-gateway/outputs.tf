@@ -23,11 +23,6 @@ output "service_role_name" {
   value       = aws_iam_role.service.name
 }
 
-output "log_group_arn" {
-  description = "ARN of the gateway's log group"
-  value       = aws_cloudwatch_log_group.gateway.arn
-}
-
 output "target_ids" {
   description = "ID of each target, by target name"
   value       = { for name, target in aws_bedrockagentcore_gateway_target.this : name => target.target_id }

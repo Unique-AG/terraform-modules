@@ -20,11 +20,6 @@ variables {
   }
   service_role_name        = "iam-ac-demo-prod-use1-ai-mcp-gateway"
   permissions_boundary_arn = null
-  logs = {
-    log_group_name = "/aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/ac-demo-prod-use1-ai-mcp"
-    logs_key_arn   = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-    delivery_name  = "ac-demo-prod-use1-ai-mcp-logs"
-  }
 }
 
 run "name_rejects_capitals" {
@@ -204,63 +199,6 @@ run "boundary_rejects_a_role_arn" {
   }
 
   expect_failures = [var.permissions_boundary_arn]
-}
-
-run "log_group_must_be_under_vendedlogs" {
-  command = plan
-
-  variables {
-    logs = {
-      log_group_name = "/ai/mcp-gateway"
-      logs_key_arn   = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-      delivery_name  = "ac-demo-prod-use1-ai-mcp-logs"
-    }
-  }
-
-  expect_failures = [var.logs]
-}
-
-run "logs_key_rejects_an_alias" {
-  command = plan
-
-  variables {
-    logs = {
-      log_group_name = "/aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/ac-demo-prod-use1-ai-mcp"
-      logs_key_arn   = "arn:aws:kms:us-east-1:123456789012:alias/ai-logs"
-      delivery_name  = "ac-demo-prod-use1-ai-mcp-logs"
-    }
-  }
-
-  expect_failures = [var.logs]
-}
-
-run "delivery_name_rejects_a_slash" {
-  command = plan
-
-  variables {
-    logs = {
-      log_group_name = "/aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/ac-demo-prod-use1-ai-mcp"
-      logs_key_arn   = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-      delivery_name  = "ai/mcp"
-    }
-  }
-
-  expect_failures = [var.logs]
-}
-
-run "retention_rejects_a_period_cloudwatch_lacks" {
-  command = plan
-
-  variables {
-    logs = {
-      log_group_name    = "/aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/ac-demo-prod-use1-ai-mcp"
-      logs_key_arn      = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-      delivery_name     = "ac-demo-prod-use1-ai-mcp-logs"
-      retention_in_days = 100
-    }
-  }
-
-  expect_failures = [var.logs]
 }
 
 run "name_rejects_more_than_48_letters_or_digits" {

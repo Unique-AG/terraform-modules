@@ -109,6 +109,8 @@ resource "aws_iam_role_policy" "service" {
   })
 }
 
+# No application-log delivery: AgentCore's gateway application logs carry request and response
+# bodies, and the account keeps no content. Metrics and CloudTrail data events cover the gateway.
 resource "aws_bedrockagentcore_gateway" "this" {
   name            = var.name
   description     = "MCP gateway: approved tools for the installation's users, through MCP Hub"

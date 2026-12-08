@@ -23,10 +23,6 @@ mock_provider "aws" {
       gateway_id  = "ac-demo-prod-use1-ai-mcp-abcdefghij"
     }
   }
-
-  mock_resource "aws_cloudwatch_log_group" {
-    defaults = { arn = "arn:aws:logs:us-east-1:123456789012:log-group:/aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/ac-demo-prod-use1-ai-mcp" }
-  }
 }
 
 mock_provider "awscc" {
@@ -51,11 +47,6 @@ variables {
   }
   service_role_name        = "iam-ac-demo-prod-use1-ai-mcp-gateway"
   permissions_boundary_arn = null
-  logs = {
-    log_group_name = "/aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/ac-demo-prod-use1-ai-mcp"
-    logs_key_arn   = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-    delivery_name  = "ac-demo-prod-use1-ai-mcp-logs"
-  }
 }
 
 run "gateway_checks_the_installations_tokens_and_is_encrypted" {
@@ -195,30 +186,6 @@ run "rate_limits_per_target_and_per_user" {
   assert {
     condition     = awscc_bedrockagentcore_gateway_rate_limit.per_target.gateway_identifier == "ac-demo-prod-use1-ai-mcp-abcdefghij" && awscc_bedrockagentcore_gateway_rate_limit.per_user.gateway_identifier == "ac-demo-prod-use1-ai-mcp-abcdefghij"
     error_message = "Both limits should apply to this gateway."
-  }
-}
-
-run "logs_go_to_the_log_group_under_the_logs_key" {
-  command = plan
-
-  assert {
-    condition = (
-      aws_cloudwatch_log_group.gateway.retention_in_days == 90 &&
-      aws_cloudwatch_log_group.gateway.kms_key_id == var.logs.logs_key_arn &&
-      aws_cloudwatch_log_delivery_source.gateway.log_type == "APPLICATION_LOGS" &&
-      aws_cloudwatch_log_delivery_source.gateway.resource_arn == "arn:aws:bedrock-agentcore:us-east-1:123456789012:gateway/ac-demo-prod-use1-ai-mcp-abcdefghij" &&
-      aws_cloudwatch_log_delivery_destination.gateway.delivery_destination_configuration[0].destination_resource_arn == "arn:aws:logs:us-east-1:123456789012:log-group:/aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/ac-demo-prod-use1-ai-mcp"
-    )
-    error_message = "The gateway's application logs should go to its log group, kept 90 days under the logs key."
-  }
-
-  assert {
-    condition = (
-      aws_cloudwatch_log_resource_policy.gateway.resource_arn == "arn:aws:logs:us-east-1:123456789012:log-group:/aws/vendedlogs/bedrock-agentcore/gateway/APPLICATION_LOGS/ac-demo-prod-use1-ai-mcp" &&
-      jsondecode(aws_cloudwatch_log_resource_policy.gateway.policy_document).Statement[0].Principal.Service == "delivery.logs.amazonaws.com" &&
-      jsondecode(aws_cloudwatch_log_resource_policy.gateway.policy_document).Statement[0].Condition.StringEquals["aws:SourceAccount"] == "123456789012"
-    )
-    error_message = "Only log delivery for this account should write to the log group."
   }
 }
 
