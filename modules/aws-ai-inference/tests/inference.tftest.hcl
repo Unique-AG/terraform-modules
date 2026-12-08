@@ -9,10 +9,6 @@ mock_provider "aws" {
     defaults = { partition = "aws" }
   }
 
-  mock_resource "aws_s3_bucket" {
-    defaults = { arn = "arn:aws:s3:::s3-ac-demo-p-use1-invocations-123456789012" }
-  }
-
   mock_resource "aws_iam_role" {
     defaults = { arn = "arn:aws:iam::123456789012:role/iam-ac-demo-prod-use1-ai-role" }
   }
@@ -25,10 +21,8 @@ mock_provider "aws" {
 variables {
   regions = {
     "us-east-1" = {
-      data_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000001"
-      logs_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-      invocation_log_group_name  = "/ac-demo-prod-use1/bedrock/model-invocations"
-      invocation_log_bucket_name = "s3-ac-demo-p-use1-invocations-123456789012"
+      logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+      invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
       profiles = {
         "ac-demo-prod-use1-nova-pro" = { system_profile_id = "us.amazon.nova-pro-v1:0" }
         "ac-demo-prod-use1-titan"    = { model_id = "amazon.titan-embed-text-v2:0" }
@@ -38,10 +32,8 @@ variables {
       }
     }
     "us-west-2" = {
-      data_key_arn               = "arn:aws:kms:us-west-2:123456789012:key/00000000-0000-0000-0000-000000000003"
-      logs_key_arn               = "arn:aws:kms:us-west-2:123456789012:key/00000000-0000-0000-0000-000000000004"
-      invocation_log_group_name  = "/ac-demo-prod-usw2/bedrock/model-invocations"
-      invocation_log_bucket_name = "s3-ac-demo-p-usw2-invocations-123456789012"
+      logs_key_arn              = "arn:aws:kms:us-west-2:123456789012:key/00000000-0000-0000-0000-000000000004"
+      invocation_log_group_name = "/ac-demo-prod-usw2/bedrock/model-invocations"
       profiles = {
         "ac-demo-prod-usw2-nova-pro" = { system_profile_id = "us.amazon.nova-pro-v1:0" }
       }
@@ -114,22 +106,22 @@ run "quota_already_higher_keeps_its_value" {
   }
 }
 
-run "invocation_logs_go_to_the_log_group_and_large_bodies_to_the_bucket" {
+run "invocation_logs_hold_metadata_only" {
   command = plan
 
   assert {
     condition = alltrue([
       for region, config in aws_bedrock_model_invocation_logging_configuration.this :
       config.region == region &&
-      config.logging_config[0].text_data_delivery_enabled &&
-      config.logging_config[0].image_data_delivery_enabled &&
-      config.logging_config[0].video_data_delivery_enabled &&
-      config.logging_config[0].embedding_data_delivery_enabled &&
+      !config.logging_config[0].text_data_delivery_enabled &&
+      !config.logging_config[0].image_data_delivery_enabled &&
+      !config.logging_config[0].video_data_delivery_enabled &&
+      !config.logging_config[0].embedding_data_delivery_enabled &&
       config.logging_config[0].cloudwatch_config[0].log_group_name == var.regions[region].invocation_log_group_name &&
-      config.logging_config[0].cloudwatch_config[0].large_data_delivery_s3_config[0].key_prefix == "invocation-bodies" &&
+      length(config.logging_config[0].cloudwatch_config[0].large_data_delivery_s3_config) == 0 &&
       length(config.logging_config[0].s3_config) == 0
     ])
-    error_message = "Each Region should log text, image, embedding and video to its log group, large bodies to its bucket, and nothing straight to S3."
+    error_message = "Each Region should log metadata only to its log group: no text, image, embedding or video data, and nothing to S3."
   }
 }
 
@@ -143,56 +135,6 @@ run "log_group_keeps_90_days_under_the_logs_key" {
       aws_cloudwatch_log_group.invocations["us-west-2"].region == "us-west-2"
     )
     error_message = "The invocation log group should keep 90 days under the Region's logs key."
-  }
-}
-
-run "bucket_is_private_encrypted_versioned_and_expires" {
-  command = plan
-
-  assert {
-    condition = one([
-      for rule in aws_s3_bucket_server_side_encryption_configuration.invocation_bodies["us-east-1"].rule :
-      one(rule.apply_server_side_encryption_by_default).kms_master_key_id
-    ]) == "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000001"
-    error_message = "The bucket should be encrypted under the Region's data key."
-  }
-
-  assert {
-    condition = (
-      aws_s3_bucket_public_access_block.invocation_bodies["us-east-1"].block_public_policy &&
-      aws_s3_bucket_ownership_controls.invocation_bodies["us-east-1"].rule[0].object_ownership == "BucketOwnerEnforced" &&
-      aws_s3_bucket_versioning.invocation_bodies["us-east-1"].versioning_configuration[0].status == "Enabled"
-    )
-    error_message = "The bucket should block public access, disable ACLs and keep versions."
-  }
-
-  assert {
-    condition = one([
-      for rule in aws_s3_bucket_lifecycle_configuration.invocation_bodies["us-east-1"].rule :
-      rule.expiration[0].days == 90 && rule.noncurrent_version_expiration[0].noncurrent_days == 1
-      if rule.id == "expire-invocation-bodies"
-    ]) == true
-    error_message = "Invocation bodies should expire after 90 days, and their expired versions a day later."
-  }
-}
-
-run "only_bedrock_in_this_account_and_region_writes_to_the_bucket" {
-  command = plan
-
-  assert {
-    condition     = [for s in jsondecode(aws_s3_bucket_policy.invocation_bodies["us-east-1"].policy).Statement : s.Sid] == ["AmazonBedrockLogsWrite", "DenyInsecureTransport"]
-    error_message = "The bucket policy should allow Bedrock's delivery and deny requests without TLS."
-  }
-
-  assert {
-    condition = one([
-      for s in jsondecode(aws_s3_bucket_policy.invocation_bodies["us-east-1"].policy).Statement : s
-      if s.Sid == "AmazonBedrockLogsWrite"
-      && s.Action == "s3:PutObject"
-      && s.Resource == "arn:aws:s3:::s3-ac-demo-p-use1-invocations-123456789012/invocation-bodies/AWSLogs/123456789012/BedrockModelInvocationLogs/*"
-      && s.Condition.ArnLike["aws:SourceArn"] == "arn:aws:bedrock:us-east-1:123456789012:*"
-    ]) != null
-    error_message = "Bedrock should write only under the invocation prefix, for this account's Bedrock in this Region."
   }
 }
 

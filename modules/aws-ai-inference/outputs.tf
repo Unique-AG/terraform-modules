@@ -13,11 +13,6 @@ output "invocation_log_group_arns" {
   value       = { for region, log_group in aws_cloudwatch_log_group.invocations : region => log_group.arn }
 }
 
-output "invocation_log_bucket_arns" {
-  description = "ARN of the bucket for large invocation bodies in each Region"
-  value       = { for region, bucket in aws_s3_bucket.invocation_bodies : region => bucket.arn }
-}
-
 output "invocation_logging_role_arn" {
   description = "ARN of the role Amazon Bedrock assumes to write invocation logs"
   value       = aws_iam_role.invocation_logging.arn

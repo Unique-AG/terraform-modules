@@ -1,15 +1,13 @@
 variable "regions" {
   description = <<-EOT
-    The account's source Regions, keyed by Region code. For each: the foundation's keys in that Region, the names of the
-    invocation log group and of the bucket for large invocation bodies, the application inference profiles to create
-    (keyed by profile name, each copying either a system-defined inference profile or a foundation model), and the quota
-    increases to request, keyed by a label, each from the expected peak.
+    The account's source Regions, keyed by Region code. For each: the foundation's logs key in that Region, the name of
+    the invocation log group, the application inference profiles to create (keyed by profile name, each copying either a
+    system-defined inference profile or a foundation model), and the quota increases to request, keyed by a label, each
+    from the expected peak.
   EOT
   type = map(object({
-    data_key_arn               = string
-    logs_key_arn               = string
-    invocation_log_group_name  = string
-    invocation_log_bucket_name = string
+    logs_key_arn              = string
+    invocation_log_group_name = string
     profiles = map(object({
       system_profile_id = optional(string)
       model_id          = optional(string)
@@ -27,13 +25,11 @@ variable "regions" {
   }
 
   validation {
-    condition = alltrue(flatten([
-      for region, settings in var.regions : [
-        for arn in [settings.data_key_arn, settings.logs_key_arn] :
-        can(regex("^arn:aws[a-z-]*:kms:${region}:[0-9]{12}:key/[a-f0-9-]{36}$", arn))
-      ]
-    ]))
-    error_message = "Each Region's data_key_arn and logs_key_arn must be key ARNs (not aliases) in that Region."
+    condition = alltrue([
+      for region, settings in var.regions :
+      can(regex("^arn:aws[a-z-]*:kms:${region}:[0-9]{12}:key/[a-f0-9-]{36}$", settings.logs_key_arn))
+    ])
+    error_message = "Each Region's logs_key_arn must be a key ARN (not an alias) in that Region."
   }
 
   validation {
@@ -42,14 +38,6 @@ variable "regions" {
       can(regex("^[.\\-_/#A-Za-z0-9]{1,512}$", settings.invocation_log_group_name)) && !startswith(settings.invocation_log_group_name, "aws/")
     ])
     error_message = "Each invocation_log_group_name must be 1 to 512 letters, digits or . - _ / #, and must not start with aws/."
-  }
-
-  validation {
-    condition = alltrue([
-      for settings in values(var.regions) :
-      can(regex("^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$", settings.invocation_log_bucket_name)) && !strcontains(settings.invocation_log_bucket_name, "--")
-    ])
-    error_message = "Each invocation_log_bucket_name must be a bucket name of 3 to 63 lowercase letters, digits or single hyphens."
   }
 
   validation {
@@ -74,7 +62,7 @@ variable "regions" {
 }
 
 variable "invocation_log_retention_in_days" {
-  description = "Days the invocation log group and the bucket keep invocation logs: 90 unless the installation's contract sets another period."
+  description = "Days the invocation log groups keep invocation records: 90 unless the installation's contract sets another period."
   type        = number
   default     = 90
   nullable    = false

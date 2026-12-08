@@ -3,10 +3,8 @@ mock_provider "aws" {}
 variables {
   regions = {
     "us-east-1" = {
-      data_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000001"
-      logs_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-      invocation_log_group_name  = "/ac-demo-prod-use1/bedrock/model-invocations"
-      invocation_log_bucket_name = "s3-ac-demo-p-use1-invocations-123456789012"
+      logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+      invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
       profiles = {
         "ac-demo-prod-use1-nova-pro" = {
           system_profile_id = "us.amazon.nova-pro-v1:0"
@@ -42,10 +40,8 @@ run "regions_reject_a_name" {
   variables {
     regions = {
       virginia = {
-        data_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000001"
-        logs_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        invocation_log_group_name  = "/ac-demo-prod-use1/bedrock/model-invocations"
-        invocation_log_bucket_name = "s3-ac-demo-p-use1-invocations-123456789012"
+        logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
         profiles = {
           "ac-demo-prod-use1-nova-pro" = {
             system_profile_id = "us.amazon.nova-pro-v1:0"
@@ -65,10 +61,8 @@ run "key_rejects_an_alias" {
   variables {
     regions = {
       "us-east-1" = {
-        data_key_arn               = "arn:aws:kms:us-east-1:123456789012:alias/ai-data"
-        logs_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        invocation_log_group_name  = "/ac-demo-prod-use1/bedrock/model-invocations"
-        invocation_log_bucket_name = "s3-ac-demo-p-use1-invocations-123456789012"
+        logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:alias/ai-logs"
+        invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
         profiles = {
           "ac-demo-prod-use1-nova-pro" = {
             system_profile_id = "us.amazon.nova-pro-v1:0"
@@ -88,10 +82,8 @@ run "key_rejects_another_region" {
   variables {
     regions = {
       "us-east-1" = {
-        data_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000001"
-        logs_key_arn               = "arn:aws:kms:us-west-2:123456789012:key/00000000-0000-0000-0000-000000000002"
-        invocation_log_group_name  = "/ac-demo-prod-use1/bedrock/model-invocations"
-        invocation_log_bucket_name = "s3-ac-demo-p-use1-invocations-123456789012"
+        logs_key_arn              = "arn:aws:kms:us-west-2:123456789012:key/00000000-0000-0000-0000-000000000002"
+        invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
         profiles = {
           "ac-demo-prod-use1-nova-pro" = {
             system_profile_id = "us.amazon.nova-pro-v1:0"
@@ -111,33 +103,8 @@ run "log_group_rejects_the_aws_prefix" {
   variables {
     regions = {
       "us-east-1" = {
-        data_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000001"
-        logs_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        invocation_log_group_name  = "aws/bedrock"
-        invocation_log_bucket_name = "s3-ac-demo-p-use1-invocations-123456789012"
-        profiles = {
-          "ac-demo-prod-use1-nova-pro" = {
-            system_profile_id = "us.amazon.nova-pro-v1:0"
-          }
-        }
-        quota_requests = {}
-      }
-    }
-  }
-
-  expect_failures = [var.regions]
-}
-
-run "bucket_rejects_capitals" {
-  command = plan
-
-  variables {
-    regions = {
-      "us-east-1" = {
-        data_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000001"
-        logs_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        invocation_log_group_name  = "/ac-demo-prod-use1/bedrock/model-invocations"
-        invocation_log_bucket_name = "S3-Invocations"
+        logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        invocation_log_group_name = "aws/bedrock"
         profiles = {
           "ac-demo-prod-use1-nova-pro" = {
             system_profile_id = "us.amazon.nova-pro-v1:0"
@@ -157,10 +124,8 @@ run "profile_rejects_both_sources" {
   variables {
     regions = {
       "us-east-1" = {
-        data_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000001"
-        logs_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        invocation_log_group_name  = "/ac-demo-prod-use1/bedrock/model-invocations"
-        invocation_log_bucket_name = "s3-ac-demo-p-use1-invocations-123456789012"
+        logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
         profiles = {
           "ac-demo-prod-use1-nova-pro" = {
             system_profile_id = "us.amazon.nova-pro-v1:0"
@@ -181,10 +146,8 @@ run "profile_rejects_no_source" {
   variables {
     regions = {
       "us-east-1" = {
-        data_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000001"
-        logs_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        invocation_log_group_name  = "/ac-demo-prod-use1/bedrock/model-invocations"
-        invocation_log_bucket_name = "s3-ac-demo-p-use1-invocations-123456789012"
+        logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
         profiles = {
           "ac-demo-prod-use1-nova-pro" = {}
         }
@@ -202,10 +165,8 @@ run "profile_rejects_a_dot_in_its_name" {
   variables {
     regions = {
       "us-east-1" = {
-        data_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000001"
-        logs_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        invocation_log_group_name  = "/ac-demo-prod-use1/bedrock/model-invocations"
-        invocation_log_bucket_name = "s3-ac-demo-p-use1-invocations-123456789012"
+        logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
         profiles = {
           "ac.demo" = {
             model_id = "amazon.nova-pro-v1:0"
@@ -225,10 +186,8 @@ run "quota_rejects_a_bad_code" {
   variables {
     regions = {
       "us-east-1" = {
-        data_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000001"
-        logs_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        invocation_log_group_name  = "/ac-demo-prod-use1/bedrock/model-invocations"
-        invocation_log_bucket_name = "s3-ac-demo-p-use1-invocations-123456789012"
+        logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
         profiles = {
           "ac-demo-prod-use1-nova-pro" = {
             system_profile_id = "us.amazon.nova-pro-v1:0"
@@ -254,10 +213,8 @@ run "quota_rejects_a_zero_peak" {
   variables {
     regions = {
       "us-east-1" = {
-        data_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000001"
-        logs_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        invocation_log_group_name  = "/ac-demo-prod-use1/bedrock/model-invocations"
-        invocation_log_bucket_name = "s3-ac-demo-p-use1-invocations-123456789012"
+        logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
         profiles = {
           "ac-demo-prod-use1-nova-pro" = {
             system_profile_id = "us.amazon.nova-pro-v1:0"

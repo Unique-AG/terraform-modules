@@ -14,10 +14,8 @@ module "inference" {
 
   regions = {
     "us-east-1" = {
-      data_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000001"
-      logs_key_arn               = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-      invocation_log_group_name  = "/ac-demo-prod-use1/bedrock/model-invocations"
-      invocation_log_bucket_name = "s3-ac-demo-p-use1-invocations-123456789012"
+      logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+      invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
       profiles = {
         "ac-demo-prod-use1-nova-pro" = { system_profile_id = "us.amazon.nova-pro-v1:0" }
       }
@@ -26,10 +24,8 @@ module "inference" {
       }
     }
     "us-west-2" = {
-      data_key_arn               = "arn:aws:kms:us-west-2:123456789012:key/00000000-0000-0000-0000-000000000003"
-      logs_key_arn               = "arn:aws:kms:us-west-2:123456789012:key/00000000-0000-0000-0000-000000000004"
-      invocation_log_group_name  = "/ac-demo-prod-usw2/bedrock/model-invocations"
-      invocation_log_bucket_name = "s3-ac-demo-p-usw2-invocations-123456789012"
+      logs_key_arn              = "arn:aws:kms:us-west-2:123456789012:key/00000000-0000-0000-0000-000000000004"
+      invocation_log_group_name = "/ac-demo-prod-usw2/bedrock/model-invocations"
       profiles = {
         "ac-demo-prod-usw2-nova-pro" = { system_profile_id = "us.amazon.nova-pro-v1:0" }
       }
