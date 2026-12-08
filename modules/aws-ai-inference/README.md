@@ -6,7 +6,7 @@ The module creates, in each source Region it's given:
 
 - the **application inference profiles**, each a copy of a system-defined inference profile (such as `us.` or `global.`) or of a foundation model. The account's callers invoke models only through these profiles, and their charges show per profile;
 - **quota increase requests** at 1.5 times the expected peak, for Amazon Bedrock and Amazon Bedrock AgentCore quotas;
-- **model invocation logging**: each call's record, with its prompt and answer, goes to a log group under the account's logs key; text, image, embedding and video data are all on; bodies over 100 KB and image and video data go to the Region's bucket under the data key. Both keep them for 90 days by default; in the bucket, S3 removes the expired content a day later. The bucket is private, versioned, refuses requests without TLS, and only Amazon Bedrock in this account and Region writes to it.
+- **model invocation logging**: each call's record, with its prompt and answer, goes to a log group under the account's logs key; text, image, embedding and video data are all on; bodies over 100 KB and image and video data go to the Region's bucket under the data key. Both keep them for 90 days by default; in the bucket, S3 removes the expired content a day or more later. The bucket is private, versioned, refuses requests without TLS, and only Amazon Bedrock in this account and Region writes to it.
 
 Once for the account:
 
@@ -35,7 +35,7 @@ Each is written at the resource, with `#checkov:skip` or `#trivy:ignore`, and ne
 |---|---|---|---|---|
 | `CKV_AWS_338` (log groups keep a year) | `aws_cloudwatch_log_group.invocations` | Logs that can hold content are kept 90 days. A year would keep client prompts and answers longer than their purpose needs. | Retention is set in code, by `invocation_log_retention_in_days`. | When the period for logs with content changes. |
 | `CKV_AWS_18`, Trivy `AVD-AWS-0089` (server access logs) | `aws_s3_bucket.invocation_bodies` | Only Amazon Bedrock writes to this bucket, and the module isn't given a bucket for access logs. | The bucket policy admits only Amazon Bedrock's writes from this account and Region, and refuses requests without TLS. Objects are encrypted under the data key. | If the module is given a bucket for access logs. |
-| `CKV_AWS_144` (cross-Region replication) | `aws_s3_bucket.invocation_bodies` | Invocation content stays in the Region of the call, and expires after the retention period. | Only Amazon Bedrock writes, and versioning keeps a replaced or deleted object for a day. | If logs may be kept in a second Region. |
+| `CKV_AWS_144` (cross-Region replication) | `aws_s3_bucket.invocation_bodies` | Invocation content stays in the Region of the call, and expires after the retention period. | Only Amazon Bedrock writes, and versioning keeps a replaced or deleted object for at least a day. | If logs may be kept in a second Region. |
 | `CKV2_AWS_62` (event notifications) | `aws_s3_bucket.invocation_bodies` | Nothing processes a delivery as it lands; the bodies are read only in an investigation. | Amazon Bedrock reports failed deliveries in the `ModelInvocationLogsS3DeliveryFailure` metric. | If a consumer of deliveries is added. |
 
 <!-- BEGIN_TF_DOCS -->

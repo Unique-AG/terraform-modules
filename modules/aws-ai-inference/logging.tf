@@ -96,7 +96,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "invocation_bodies
 }
 
 # Invocation content for the retention period. Expiry leaves the content as a noncurrent version,
-# which S3 removes a day later.
+# which S3 removes a day or more later, as it runs lifecycle rules asynchronously.
 resource "aws_s3_bucket_lifecycle_configuration" "invocation_bodies" {
   for_each = var.regions
 
