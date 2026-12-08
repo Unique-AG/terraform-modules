@@ -15,13 +15,24 @@ No additional configuration required! Set `metric_alerts = {}` to disable if not
 
 `self_cmk.key_size` defaults to `4096` and `self_cmk.key_opts` to `["unwrapKey", "wrapKey"]`. Only new servers get the 4096 key.
 
-**Impact**: servers that already use `self_cmk` must set `self_cmk.key_size = 2048` before upgrading. Otherwise Terraform deletes the key the server uses and the server becomes Inaccessible.
+**Impact**: servers that relied on the former default must set `self_cmk.key_size = 2048` before upgrading; an explicit `key_size` is unaffected. Otherwise Terraform replaces the key the server uses and the server becomes Inaccessible.
 
-**Rotating an existing server to 4096**: the server switches keys in place, but Azure re-wraps the data encryption key asynchronously and the old key must stay available for [at least 2 hours](https://learn.microsoft.com/en-us/azure/postgresql/security/security-data-encryption). Pass the key via `customer_managed_key` and rotate in three applies:
+**Rotating an existing server to 4096**: the server switches keys in place, but Azure re-wraps the data encryption key asynchronously and the old key must stay available for [at least 2 hours](https://learn.microsoft.com/en-us/azure/postgresql/security/security-data-encryption).
 
-1. Create the 4096 key under a new name next to the old one.
-2. Point `customer_managed_key.key_vault_key_id` at the new key. The plan must show `azurerm_postgresql_flexible_server` as update in-place.
-3. Delete the old key after the backup retention has passed and no restored server still uses it.
+1. In one apply, keep the old key and switch to a new one:
+   - for `self_cmk`, move the module's key into the caller so the module does not destroy it, and replace `self_cmk` with `customer_managed_key`:
+
+     ```hcl
+     moved {
+       from = module.<name>.azurerm_key_vault_key.psql-account-byok[0]
+       to   = azurerm_key_vault_key.psql_2048
+     }
+     ```
+
+   - create the 4096 key under a new name and point `customer_managed_key.key_vault_key_id` at it.
+
+   The plan must show `azurerm_postgresql_flexible_server` as update in-place and destroy no key.
+2. Remove the old key after the backup retention has passed and no restored server still uses it.
 
 ### ℹ️ Behavior Change: Default Monitoring Alerts (v2.1.0)
 
