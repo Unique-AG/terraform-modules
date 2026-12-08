@@ -11,7 +11,7 @@ The module creates:
 - the gateway's **service role**, which AgentCore assumes for this gateway only. It may invoke the gateway, call each target's service (Web Search on the AWS tool in the gateway's Region), and use the data key only through AgentCore and only for this gateway. Its permissions are in one inline policy, so a Budgets action's Deny stays attached;
 - **rate limits**, below the AWS quotas: requests per minute and connections per second for each target, and for each user by the token's `sub` claim, each user with their own bucket. Rate limits fail open, as AWS documents, so they cap load rather than access.
 
-The gateway has no application logs: AgentCore writes request and response bodies into them, and the account keeps no content. Its metrics and the CloudTrail data events of its calls, whose arguments and results CloudTrail redacts, cover it.
+The gateway has no application logs: AgentCore writes request and response bodies into them, and the account keeps no content. Its metrics cover it, and so do the CloudTrail data events of its calls where a trail records them; CloudTrail redacts their arguments and results.
 
 ## Using it in a layer
 
@@ -20,6 +20,7 @@ The gateway has no application logs: AgentCore writes request and response bodie
 - Put the Zitadel issuer only in the account's variables file. It may hold a client's domain, so keep it out of names, tags and descriptions.
 - Add `service_role_arn` to the `ai` layer's `budget.stop_role_arns` for a hard spend limit.
 - Give `gateway_url` to MCP Hub's server entry and to node-chat's `MCP_ALLOWED_ENDPOINTS`.
+- For a record of each call, have a trail record the data events of `AWS::BedrockAgentCore::Gateway` with an advanced event selector. A trail that records only management events has none.
 - The account's Atlantis apply role must be allowed to write the service role and to set the permissions boundary if the account requires one. The account's boundary must allow the service role's actions: `bedrock-agentcore:InvokeGateway`, `bedrock-agentcore:InvokeWebSearch`, and `kms:DescribeKey`, `kms:Decrypt`, `kms:GenerateDataKey` and `kms:CreateGrant`.
 
 ## Not checked before the first apply
