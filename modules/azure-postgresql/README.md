@@ -23,6 +23,14 @@ No additional configuration required! Set `metric_alerts = {}` to disable if not
    - for `self_cmk`, move the module's key into the caller so the module does not destroy it, and replace `self_cmk` with `customer_managed_key`:
 
      ```hcl
+     resource "azurerm_key_vault_key" "psql_2048" {
+       name         = "<key_name>"
+       key_vault_id = "<key_vault_id>"
+       key_type     = "RSA-HSM"
+       key_size     = 2048
+       key_opts     = ["unwrapKey", "wrapKey"]
+     }
+
      moved {
        from = module.<name>.azurerm_key_vault_key.psql-account-byok[0]
        to   = azurerm_key_vault_key.psql_2048
