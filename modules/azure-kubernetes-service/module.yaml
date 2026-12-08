@@ -1,9 +1,15 @@
 name: azure-kubernetes-service
 sources:
   - https://github.com/Unique-AG/terraform-modules/tree/main/modules/azure-kubernetes-service
-version: 9.2.0
+version: 9.3.0
 compatibility:
   unique.ai: ~> 2025.20
 changes:
   - kind: added
-    description: "Enable cluster-autoscaler and karpenter-events diagnostic logs by default and validate configured categories against Azure."
+    description: "Optional user-assigned control-plane identity (`identity`) and bring-your-own kubelet identity (`kubelet_identity`)."
+  - kind: added
+    description: "Optional `network_profile.pod_cidr` for Azure CNI Overlay."
+  - kind: added
+    description: "Optional `run_command_enabled` and `host_encryption_enabled`."
+  - kind: added
+    description: "Optional `custom_ca_trust_certificates_base64` (AKS Custom CA Trust)."
