@@ -4,12 +4,12 @@ output "region" {
 }
 
 output "data_key_arn" {
-  description = "ARN of the key for client content: the bucket for large model invocation bodies and the MCP gateway"
+  description = "ARN of the key for client content: the MCP gateway"
   value       = aws_kms_key.data.arn
 }
 
 output "logs_key_arn" {
-  description = "ARN of the key for log groups: model invocation logs, the gateways' and the canary's"
+  description = "ARN of the key for log groups: model invocation logs and the canary's"
   value       = aws_kms_key.logs.arn
 }
 

@@ -4,8 +4,8 @@ The base of an AI services account in one Region: a customer managed KMS key for
 
 The module creates:
 
-- the **data key**, for client content: model invocation bodies over 100 KB and binary data in S3, and the MCP gateway. Amazon Bedrock may use it to deliver invocation logs in this account and Region, and CloudWatch's log delivery to deliver the gateway's logs;
-- the **logs key**, for the account's log groups: model invocation logs, the gateways' and the canary's. Only CloudWatch Logs uses it, for this account's log groups in this Region;
+- the **data key**, for client content: the MCP gateway. Its policy names no AWS service;
+- the **logs key**, for the account's log groups: model invocation logs and the canary's. Only CloudWatch Logs uses it, for this account's log groups in this Region;
 - the **alerts key** and the **alert topic** it encrypts. The services given in `alert_publishers` (CloudWatch alarms, AWS Budgets) may publish for this account only, and only over TLS.
 
 Every key rotates, and Terraform won't destroy it. Each key policy lets IAM policies in the account grant the key's use, so a role in a later layer, such as the MCP gateway's service role, gets its key permissions from its own policy.
@@ -67,7 +67,7 @@ No modules.
 |------|-------------|
 | <a name="output_alerts_key_arn"></a> [alerts\_key\_arn](#output\_alerts\_key\_arn) | ARN of the key that encrypts the alert topic |
 | <a name="output_alerts_topic_arn"></a> [alerts\_topic\_arn](#output\_alerts\_topic\_arn) | ARN of the account's alert topic in this Region, for alarm and budget notifications |
-| <a name="output_data_key_arn"></a> [data\_key\_arn](#output\_data\_key\_arn) | ARN of the key for client content: the bucket for large model invocation bodies and the MCP gateway |
-| <a name="output_logs_key_arn"></a> [logs\_key\_arn](#output\_logs\_key\_arn) | ARN of the key for log groups: model invocation logs, the gateways' and the canary's |
+| <a name="output_data_key_arn"></a> [data\_key\_arn](#output\_data\_key\_arn) | ARN of the key for client content: the MCP gateway |
+| <a name="output_logs_key_arn"></a> [logs\_key\_arn](#output\_logs\_key\_arn) | ARN of the key for log groups: model invocation logs and the canary's |
 | <a name="output_region"></a> [region](#output\_region) | Region of the keys and the topic |
 <!-- END_TF_DOCS -->

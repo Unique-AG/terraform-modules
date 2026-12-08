@@ -46,32 +46,6 @@ locals {
     }
   }
 
-  # Amazon Bedrock writes invocation logs to an SSE-KMS bucket with this key.
-  invocation_log_delivery = {
-    Sid       = "BedrockDeliversInvocationLogs"
-    Effect    = "Allow"
-    Principal = { Service = "bedrock.amazonaws.com" }
-    Action    = "kms:GenerateDataKey"
-    Resource  = "*"
-    Condition = {
-      StringEquals = { "aws:SourceAccount" = local.account_id }
-      ArnLike      = { "aws:SourceArn" = "arn:${local.partition}:bedrock:${local.region}:${local.account_id}:*" }
-    }
-  }
-
-  # An AgentCore gateway encrypted with the data key sends its logs through CloudWatch's log
-  # delivery, which decrypts them to deliver them (AgentCore gateway encryption guide).
-  gateway_log_delivery = {
-    Sid       = "LogDeliveryReadsGatewayData"
-    Effect    = "Allow"
-    Principal = { Service = "delivery.logs.amazonaws.com" }
-    Action    = ["kms:Decrypt", "kms:GenerateDataKey"]
-    Resource  = "*"
-    Condition = {
-      StringEquals = { "kms:EncryptionContext:SourceArn" = "arn:${local.partition}:logs:${local.region}:${local.account_id}:*" }
-    }
-  }
-
   publisher_principals = {
     cloudwatch = "cloudwatch.amazonaws.com"
     budgets    = "budgets.amazonaws.com"
@@ -113,13 +87,13 @@ locals {
 resource "aws_kms_key" "data" {
   region = var.region
 
-  description             = "Encrypts the AI services account's client content: large model invocation bodies and the MCP gateway"
+  description             = "Encrypts the AI services account's client content: the MCP gateway"
   deletion_window_in_days = var.key_deletion_window_in_days
   enable_key_rotation     = true
 
   policy = jsonencode({
     Version   = "2012-10-17"
-    Statement = [local.administration, local.invocation_log_delivery, local.gateway_log_delivery]
+    Statement = [local.administration]
   })
 
   lifecycle {

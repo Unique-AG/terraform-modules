@@ -55,34 +55,12 @@ run "keys_rotate_and_carry_their_aliases" {
   }
 }
 
-run "data_key_serves_invocation_logs_only_in_this_account_and_region" {
+run "data_key_allows_only_iam_policies" {
   command = plan
 
   assert {
-    condition     = [for s in jsondecode(aws_kms_key.data.policy).Statement : s.Sid] == ["EnableIAMPolicies", "BedrockDeliversInvocationLogs", "LogDeliveryReadsGatewayData"]
-    error_message = "The data key should allow IAM policies, Bedrock's log delivery and the gateway's log delivery, and nothing else."
-  }
-
-  assert {
-    condition = one([
-      for s in jsondecode(aws_kms_key.data.policy).Statement : s
-      if s.Sid == "LogDeliveryReadsGatewayData"
-      && s.Principal.Service == "delivery.logs.amazonaws.com"
-      && s.Condition.StringEquals["kms:EncryptionContext:SourceArn"] == "arn:aws:logs:us-east-1:123456789012:*"
-    ]) != null
-    error_message = "Log delivery should use the data key only for this account's deliveries in this Region."
-  }
-
-  assert {
-    condition = one([
-      for s in jsondecode(aws_kms_key.data.policy).Statement : s
-      if s.Sid == "BedrockDeliversInvocationLogs"
-      && s.Principal.Service == "bedrock.amazonaws.com"
-      && s.Action == "kms:GenerateDataKey"
-      && s.Condition.StringEquals["aws:SourceAccount"] == "123456789012"
-      && s.Condition.ArnLike["aws:SourceArn"] == "arn:aws:bedrock:us-east-1:123456789012:*"
-    ]) != null
-    error_message = "Bedrock should get only GenerateDataKey, for this account's Bedrock in this Region."
+    condition     = [for s in jsondecode(aws_kms_key.data.policy).Statement : s.Sid] == ["EnableIAMPolicies"]
+    error_message = "The data key should only let IAM policies in the account grant its use, and name no AWS service."
   }
 }
 
