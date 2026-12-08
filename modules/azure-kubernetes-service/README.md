@@ -191,14 +191,14 @@ If you don't have an existing kata node pool, no action is needed.
 ## Requirements
 
 | Name | Version |
-| ---- | ------- |
+|------|---------|
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.12 |
 | <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | ~> 5 |
 
 ## Providers
 
 | Name | Version |
-| ---- | ------- |
+|------|---------|
 | <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | 5.15.0 |
 
 ## Modules
@@ -208,7 +208,7 @@ No modules.
 ## Resources
 
 | Name | Type |
-| ---- | ---- |
+|------|------|
 | [azurerm_dashboard_grafana.grafana](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/dashboard_grafana) | resource |
 | [azurerm_kubernetes_cluster.cluster](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/kubernetes_cluster) | resource |
 | [azurerm_kubernetes_cluster_node_pool.kata_node_pool](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/kubernetes_cluster_node_pool) | resource |
@@ -235,7 +235,7 @@ No modules.
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-| ---- | ----------- | ---- | ------- | :------: |
+|------|-------------|------|---------|:--------:|
 | <a name="input_admin_group_object_ids"></a> [admin\_group\_object\_ids](#input\_admin\_group\_object\_ids) | The object IDs of the admin groups for the Kubernetes Cluster. | `list(string)` | `[]` | no |
 | <a name="input_alert_configuration"></a> [alert\_configuration](#input\_alert\_configuration) | Configuration for AKS alerts and monitoring | <pre>object({<br/>    email_receiver = optional(object({<br/>      email_address = string<br/>      name          = optional(string, "aks-alerts-email")<br/>    }), null)<br/>    action_group = optional(object({<br/>      short_name = optional(string, "aks-alerts")<br/>      location   = optional(string, "germanywestcentral")<br/>    }), null)<br/>  })</pre> | `null` | no |
 | <a name="input_alerts"></a> [alerts](#input\_alerts) | Map of alerts to create for the AKS cluster. Supports both activity log alerts and metric alerts. Set to {} to disable all default alerts. The alert type is determined by which criteria block is specified (activity\_log\_criteria or metric\_criteria). | <pre>map(object({<br/>    name        = string<br/>    description = optional(string, "")<br/>    enabled     = optional(bool, true)<br/><br/>    # For metric alerts only<br/>    severity    = optional(number, 3)<br/>    frequency   = optional(string, "PT5M")<br/>    window_size = optional(string, "PT15M")<br/><br/>    # Activity log alert criteria (mutually exclusive with metric_criteria)<br/>    activity_log_criteria = optional(object({<br/>      operation_name = string<br/>      category       = string<br/>      levels         = optional(list(string), ["Error"])<br/>      statuses       = optional(list(string), ["Failed"])<br/>    }))<br/><br/>    # Metric alert criteria (mutually exclusive with activity_log_criteria)<br/>    metric_criteria = optional(object({<br/>      metric_namespace       = optional(string, "Microsoft.ContainerService/managedClusters")<br/>      metric_name            = string<br/>      aggregation            = string<br/>      operator               = string<br/>      threshold              = number<br/>      skip_metric_validation = optional(bool, false)<br/>      dimension = optional(list(object({<br/>        name     = string<br/>        operator = string # Include, Exclude, StartsWith<br/>        values   = list(string)<br/>      })), [])<br/>    }))<br/><br/>    actions = optional(list(object({<br/>      action_group_id    = string<br/>      webhook_properties = optional(map(string), {})<br/>    })))<br/>  }))</pre> | <pre>{<br/>  "aks_agent_pool_write_error": {<br/>    "activity_log_criteria": {<br/>      "category": "Administrative",<br/>      "levels": [<br/>        "Error"<br/>      ],<br/>      "operation_name": "Microsoft.ContainerService/managedClusters/agentpools/write",<br/>      "statuses": [<br/>        "Failed"<br/>      ]<br/>    },<br/>    "description": "Alerts when agent pool write operations fail",<br/>    "enabled": true,<br/>    "name": "AKS Agent Pool Write Error"<br/>  }<br/>}</pre> | no |
@@ -302,7 +302,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-| ---- | ----------- |
+|------|-------------|
 | <a name="output_agic_identity_client_id"></a> [agic\_identity\_client\_id](#output\_agic\_identity\_client\_id) | The client ID of the identity used by the Application Gateway Ingress Controller. |
 | <a name="output_agic_identity_object_id"></a> [agic\_identity\_object\_id](#output\_agic\_identity\_object\_id) | The object ID of the identity used by the Application Gateway Ingress Controller. |
 | <a name="output_cluster_resource"></a> [cluster\_resource](#output\_cluster\_resource) | The properties of the Kubernetes cluster. |
