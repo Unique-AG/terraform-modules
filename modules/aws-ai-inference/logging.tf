@@ -1,6 +1,5 @@
-# Model invocation logging in each source Region, metadata only: each call's time, request ID,
-# model, caller and token counts go to a log group under the logs key. No prompt, answer or
-# other content is logged.
+# Model invocation logging per source Region, metadata only (model, caller, token counts), to a
+# log group under the logs key. No prompt, answer or other content is logged.
 
 locals {
   # AWS fixes the log stream Bedrock writes to.
