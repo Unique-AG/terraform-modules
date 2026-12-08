@@ -147,7 +147,7 @@ variable "self_cmk" {
     key_vault_id                 = string
     key_type                     = optional(string, "RSA-HSM")
     key_size                     = optional(number, 4096)
-    key_opts                     = optional(list(string), ["decrypt", "encrypt", "sign", "unwrapKey", "verify", "wrapKey"])
+    key_opts                     = optional(list(string), ["unwrapKey", "wrapKey"])
     user_assigned_identity_id    = string
     federated_identity_client_id = optional(string, null)
 
