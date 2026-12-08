@@ -13,11 +13,13 @@ No additional configuration required! Set `metric_alerts = {}` to disable if not
 
 ### ⚠️ Breaking Change: self_cmk Default Key Size (v5.0.0)
 
-`self_cmk.key_size` defaults to `4096` and `self_cmk.key_opts` to `["unwrapKey", "wrapKey"]`.
+`self_cmk.key_size` defaults to `4096` and `self_cmk.key_opts` to `["unwrapKey", "wrapKey"]`. A key that is not 2048 is named `<key_name>-<key_size>` and is created before the old one is destroyed.
 
-**Impact**: the provider forces a new server when `customer_managed_key` changes, so a new key size **replaces the server**. Only new servers get the 4096 key.
+**Impact**: servers on the old default rotate on apply without manual steps: Terraform creates `<key_name>-4096`, switches the server's customer-managed key in place and then deletes the 2048 key (recoverable during the vault's soft-delete retention). The plan must show `azurerm_postgresql_flexible_server` as update in-place; if it shows a replacement, stop.
 
-**Migrating from Previous Versions**: set `self_cmk.key_size = 2048` before upgrading if the server already uses `self_cmk`. The plan must not show the server or its key being replaced.
+To rotate a key passed via `customer_managed_key`, create the new key next to the old one, pass the new `key_vault_key_id`, and delete the old key in a later apply.
+
+To keep the 2048 key, set `self_cmk.key_size = 2048`.
 
 ### ℹ️ Behavior Change: Default Monitoring Alerts (v2.1.0)
 
