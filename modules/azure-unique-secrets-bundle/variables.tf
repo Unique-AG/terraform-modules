@@ -26,6 +26,9 @@ variable "default_secrets_placeholders" {
     litellm-xai-api-key                 = { create = true, expiration_date = "2099-12-31T23:59:59Z" }
     mcp-hub-default-oauth-client-id     = { create = true, expiration_date = "2099-12-31T23:59:59Z" }
     mcp-hub-default-oauth-client-secret = { create = true, expiration_date = "2099-12-31T23:59:59Z" }
+    mip-azure-client-id                 = { create = true, expiration_date = "2099-12-31T23:59:59Z" }
+    mip-azure-client-secret             = { create = true, expiration_date = "2099-12-31T23:59:59Z" }
+    mip-azure-tenant-id                 = { create = true, expiration_date = "2099-12-31T23:59:59Z" }
     quartr-api-creds                    = { create = true, expiration_date = "2099-12-31T23:59:59Z" }
     six-api-creds                       = { create = true, expiration_date = "2099-12-31T23:59:59Z" }
     zitadel-scope-mgmt-pat              = { create = true, expiration_date = "2099-12-31T23:59:59Z" }
@@ -64,5 +67,28 @@ variable "secrets_to_create" {
     zitadel_main_key                      = { create = true, name = "zitadel-main-key", content_type = "text/plain", special = false, length = 32, rotation_counter = 0, expiration_date = "2099-12-31T23:59:59Z" }
     sops_age_key_custom_assistant_1       = { create = true, name = "sops-age-key-custom-assistant-1", content_type = "text/plain", special = false, rotation_counter = 0, expiration_date = "2099-12-31T23:59:59Z" }
     sops_age_key_custom_assistant_2       = { create = true, name = "sops-age-key-custom-assistant-2", content_type = "text/plain", special = false, rotation_counter = 0, expiration_date = "2099-12-31T23:59:59Z" }
+  }
+}
+
+variable "activity_records_keys" {
+  description = <<-EOT
+    Versions of the Activity Records fingerprint secrets, stored in `key_vault_id` (defaults to `kv_id_sensitive`). Each version gets its own secrets, prefixed with `explicit_name` and suffixed with the version, e.g. `activity-records-fingerprint-secret-0`. Changing `explicit_name` renames the secrets, the values stay the same.
+
+    `fingerprint_secret_versions` are HMAC secrets (32 random bytes, base64) for the row level fingerprints. A fingerprint can only be verified with the secret that created it, so every version must be kept forever.
+
+    Rotate by appending a new version and pointing the workload to it, never by removing or replacing one. The generated secrets have `prevent_destroy`, so removing a version fails on purpose. Set the list to `[]` before the first apply to not create the secrets.
+  EOT
+  type = object({
+    explicit_name               = optional(string, "activity-records")
+    key_vault_id                = optional(string)
+    fingerprint_secret_versions = optional(set(number), [0])
+  })
+  default = {}
+
+  validation {
+    condition = alltrue([
+      for v in var.activity_records_keys.fingerprint_secret_versions : v >= 0 && floor(v) == v
+    ])
+    error_message = "Versions must be non-negative integers."
   }
 }

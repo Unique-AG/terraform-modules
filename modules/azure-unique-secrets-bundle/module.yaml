@@ -1,9 +1,9 @@
 name: azure-unique-secrets-bundle
 sources:
   - https://github.com/Unique-AG/terraform-modules/tree/main/modules/azure-unique-secrets-bundle
-version: 4.0.0
+version: 5.0.0
 compatibility:
   unique.ai: ~> 2025.30
 changes:
   - kind: changed
-    description: "Upgrade to AzureRM provider 5."
+    description: "BREAKING: Removed the Activity Records seal keys (activity_records_keys.seal_key_versions, output activity_records_seal_public_keys, tls provider). Existing seal key secrets are destroyed on apply, only the fingerprint HMAC secrets remain."

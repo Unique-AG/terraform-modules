@@ -231,3 +231,31 @@ resource "azurerm_key_vault_secret" "sops_age_key_custom_assistant_2" {
   key_vault_id    = var.kv_id_sensitive
   expiration_date = var.secrets_to_create.sops_age_key_custom_assistant_2.expiration_date
 }
+# ---
+# @description Activity Records row fingerprint secrets (HMAC)
+# @length 32 byte base64
+# @type random_bytes#base64
+# @note Versions are append-only and must never be replaced, see var.activity_records_keys
+# ---
+locals {
+  activity_records_kv_id                = coalesce(var.activity_records_keys.key_vault_id, var.kv_id_sensitive)
+  activity_records_fingerprint_versions = toset([for v in var.activity_records_keys.fingerprint_secret_versions : tostring(v)])
+}
+
+resource "random_bytes" "activity_records_fingerprint_secret" {
+  for_each = local.activity_records_fingerprint_versions
+  length   = 32
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+resource "azurerm_key_vault_secret" "activity_records_fingerprint_secret" {
+  for_each        = local.activity_records_fingerprint_versions
+  name            = "${var.activity_records_keys.explicit_name}-fingerprint-secret-${each.key}"
+  value           = random_bytes.activity_records_fingerprint_secret[each.key].base64
+  content_type    = "text/base64"
+  key_vault_id    = local.activity_records_kv_id
+  expiration_date = "2099-12-31T23:59:59Z"
+}
+

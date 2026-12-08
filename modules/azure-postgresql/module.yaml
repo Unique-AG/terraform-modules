@@ -6,4 +6,4 @@ compatibility:
   unique.ai: ~> 2025.16
 changes:
   - kind: changed
-    description: "self_cmk.key_size now defaults to 4096 instead of 2048. Breaking for any caller relying on the default: the key is replaced on apply. Set key_size = 2048 explicitly to keep the previous behaviour."
+    description: "`self_cmk.key_size` defaults to `4096` and `self_cmk.key_opts` to `[\"unwrapKey\", \"wrapKey\"]`. Servers with an existing `self_cmk` must pin `key_size = 2048`, see Migration Guide."
