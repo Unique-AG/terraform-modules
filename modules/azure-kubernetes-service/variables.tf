@@ -381,6 +381,11 @@ variable "diagnostic_settings" {
     condition     = alltrue(flatten([for s in values(var.diagnostic_settings) : [for g in s.log_category_groups : contains(["audit", "allLogs"], g)]]))
     error_message = "diagnostic_settings: log_category_groups must be audit or allLogs."
   }
+
+  validation {
+    condition     = alltrue([for s in values(var.diagnostic_settings) : length(s.log_categories) == 0 || length(s.log_category_groups) == 0])
+    error_message = "diagnostic_settings: a setting takes log_categories or log_category_groups, not both; Azure rejects the mix."
+  }
 }
 
 variable "data_plane_logs" {

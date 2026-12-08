@@ -343,8 +343,8 @@ Version 10.0.0 replaces `control_plane_logs` with `diagnostic_settings`, a map o
 | Before (9.x) | After (10.0.0) |
 |---|---|
 | `log_analytics_workspace` set, `control_plane_logs` default | `diagnostic_settings = { aks-diagnostic-logs = { log_analytics_workspace_id = <workspace id>, log_categories = ["cluster-autoscaler", "karpenter-events"], metrics = ["AllMetrics"] } }` |
-| `control_plane_logs = { categories = [...] }` | `diagnostic_settings = { aks-diagnostic-logs = { log_analytics_workspace_id = <workspace id>, log_categories = [...], metrics = ["AllMetrics"] } }` |
-| `control_plane_logs = { enabled = false }` | `diagnostic_settings = {}` |
+| `log_analytics_workspace` set, `control_plane_logs = { categories = [...] }` | `diagnostic_settings = { aks-diagnostic-logs = { log_analytics_workspace_id = <workspace id>, log_categories = [...], metrics = ["AllMetrics"] } }` |
+| `control_plane_logs = { enabled = false }`, or `log_analytics_workspace = null` (nothing was sent) | `diagnostic_settings = {}` |
 
 > [!IMPORTANT]
 > Nothing is sent by default in 10.0.0. Keep the key `aks-diagnostic-logs` for the setting that replaces the old one: the module moves `azurerm_monitor_diagnostic_setting.aks_diagnostic_logs[0]` to `azurerm_monitor_diagnostic_setting.this["aks-diagnostic-logs"]`, and the Azure setting keeps its name, so the plan shows a move and no replacement. Before 10.0.0, `AllMetrics` was always enabled; add `metrics = ["AllMetrics"]` to keep it.
