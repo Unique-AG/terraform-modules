@@ -1,9 +1,9 @@
 name: azure-kubernetes-service
 sources:
   - https://github.com/Unique-AG/terraform-modules/tree/main/modules/azure-kubernetes-service
-version: 9.2.0
+version: 10.0.0
 compatibility:
   unique.ai: ~> 2025.20
 changes:
-  - kind: added
-    description: "Enable cluster-autoscaler and karpenter-events diagnostic logs by default and validate configured categories against Azure."
+  - kind: changed
+    description: "Breaking: control_plane_logs is replaced by diagnostic_settings, a map of diagnostic settings with their own destinations (Log Analytics, storage account, Event Hub), log categories, category groups and metrics. Nothing is sent by default; see Upgrading."

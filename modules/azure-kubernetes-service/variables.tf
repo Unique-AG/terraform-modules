@@ -268,7 +268,7 @@ variable "tags" {
 }
 
 variable "log_analytics_workspace" {
-  description = "The Log Analytics Workspace configuration for monitoring and logging."
+  description = "The Log Analytics workspace for Container Insights (data_plane_logs). Diagnostic settings take their destinations from diagnostic_settings."
   type = object({
     id                  = string
     location            = string
@@ -319,19 +319,68 @@ variable "tenant_id" {
 
 }
 
-variable "control_plane_logs" {
+variable "diagnostic_settings" {
   description = <<-EOT
-    AKS control-plane diagnostic logs streamed directly from Azure Monitor diagnostic settings
-    into log_analytics_workspace. No agent required. Defaults to cluster-autoscaler and
-    karpenter-events. Has no effect when log_analytics_workspace is null.
+    Azure Monitor diagnostic settings on the cluster, keyed by setting name. Each setting sends its
+    resource logs and metrics, without an agent, to one or more destinations. Use one setting per destination, for
+    example operational logs to the tenant workspace and kube-audit-admin to a Sentinel workspace.
+    Empty by default: nothing is sent.
+
+    - log_analytics_workspace_id, log_analytics_destination_type ("Dedicated" or "AzureDiagnostics"),
+      storage_account_id, eventhub_authorization_rule_id and eventhub_name: destinations; at least one.
+    - log_categories: resource log categories, checked against the categories the cluster supports, for example
+      cluster-autoscaler, karpenter-events, kube-audit-admin.
+    - log_category_groups: category groups, "audit" or "allLogs".
+    - metrics: metric categories, for example "AllMetrics".
+
+    Azure allows at most five settings per resource.
     See https://learn.microsoft.com/en-gb/azure/aks/monitor-aks-reference#resource-logs
   EOT
-  type = object({
-    enabled    = optional(bool, true)
-    categories = optional(list(string), ["cluster-autoscaler", "karpenter-events"])
-  })
+  type = map(object({
+    log_analytics_workspace_id     = optional(string)
+    log_analytics_destination_type = optional(string, "Dedicated")
+    storage_account_id             = optional(string)
+    eventhub_authorization_rule_id = optional(string)
+    eventhub_name                  = optional(string)
+    log_categories                 = optional(list(string), [])
+    log_category_groups            = optional(list(string), [])
+    metrics                        = optional(list(string), [])
+  }))
   default  = {}
   nullable = false
+
+  validation {
+    condition     = length(var.diagnostic_settings) <= 5
+    error_message = "diagnostic_settings: Azure allows at most five diagnostic settings per resource."
+  }
+
+  validation {
+    condition = alltrue([
+      for s in values(var.diagnostic_settings) :
+      s.log_analytics_workspace_id != null || s.storage_account_id != null || s.eventhub_authorization_rule_id != null
+    ])
+    error_message = "diagnostic_settings: every setting needs a log_analytics_workspace_id, storage_account_id or eventhub_authorization_rule_id."
+  }
+
+  validation {
+    condition     = alltrue([for s in values(var.diagnostic_settings) : s.eventhub_name == null || s.eventhub_authorization_rule_id != null])
+    error_message = "diagnostic_settings: eventhub_name needs eventhub_authorization_rule_id."
+  }
+
+  validation {
+    condition     = alltrue([for s in values(var.diagnostic_settings) : length(s.log_categories) + length(s.log_category_groups) + length(s.metrics) > 0])
+    error_message = "diagnostic_settings: every setting needs at least one log category, log category group or metric."
+  }
+
+  validation {
+    condition     = alltrue([for s in values(var.diagnostic_settings) : contains(["Dedicated", "AzureDiagnostics"], s.log_analytics_destination_type)])
+    error_message = "diagnostic_settings: log_analytics_destination_type must be Dedicated or AzureDiagnostics."
+  }
+
+  validation {
+    condition     = alltrue(flatten([for s in values(var.diagnostic_settings) : [for g in s.log_category_groups : contains(["audit", "allLogs"], g)]]))
+    error_message = "diagnostic_settings: log_category_groups must be audit or allLogs."
+  }
 }
 
 variable "data_plane_logs" {
