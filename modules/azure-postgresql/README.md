@@ -15,7 +15,11 @@ No additional configuration required! Set `metric_alerts = {}` to disable if not
 
 `self_cmk.key_size` defaults to `4096` and `self_cmk.key_opts` to `["unwrapKey", "wrapKey"]`. Only new servers get the 4096 key.
 
-**Impact**: servers that relied on the former default must set `self_cmk.key_size = 2048` before upgrading; an explicit `key_size` is unaffected. Otherwise Terraform replaces the key the server uses and the server becomes Inaccessible.
+**Impact** depends on how the server is encrypted:
+
+- `self_cmk = null` (no CMK or a key passed via `customer_managed_key`): nothing changes. The key is managed by the caller; to move it to 4096 follow the rotation below.
+- `self_cmk` with an explicit `key_size`: nothing changes.
+- `self_cmk` without `key_size`: set `self_cmk.key_size = 2048` before upgrading. Otherwise Terraform replaces the key the server uses and the server becomes Inaccessible.
 
 **Rotating an existing server to 4096**: the server switches keys in place, but Azure re-wraps the data encryption key asynchronously and the old key must stay available for [at least 2 hours](https://learn.microsoft.com/en-us/azure/postgresql/security/security-data-encryption).
 
