@@ -9,7 +9,8 @@ variable "regions" {
       without Converse such as an embedding model; otherwise the canary sends a fixed prompt through Converse.
       latency_target_ms is the latency above which the canary and the Bedrock latency alarm warn.
     - quotas are watched at 80% (Warning) and 95% (Critical) of their current value: the service and quota code, the
-      unit the quota counts per (minute or second), and the metrics whose sum per minute is its usage.
+      unit the quota counts per (minute or second), and the metrics whose sum per minute is its usage: one to ten, as
+      an alarm sums at most ten.
     - gateways are the MCP gateways' ARNs, keyed by a short name.
     - web_search turns on the alarms on Web Search calls, with the latency above which they warn.
   EOT
@@ -85,10 +86,11 @@ variable "regions" {
       for config in values(var.regions) : [
         for name, quota in config.quotas :
         can(regex("^[a-z0-9]+(-[a-z0-9]+)*$", name)) && can(regex("^[a-z0-9-]{1,63}$", quota.service_code)) &&
-        can(regex("^L-[0-9A-F]{8}$", quota.quota_code)) && contains(["minute", "second"], quota.per) && length(quota.usage) > 0
+        can(regex("^L-[0-9A-F]{8}$", quota.quota_code)) && contains(["minute", "second"], quota.per) && length(quota.usage) > 0 &&
+        length(quota.usage) <= 10
       ]
     ]))
-    error_message = "Each quota needs a short lowercase name, a service code, a quota code such as L-1234ABCD, per minute or second, and at least one usage metric."
+    error_message = "Each quota needs a short lowercase name, a service code, a quota code such as L-1234ABCD, per minute or second, and one to ten usage metrics."
   }
 
   validation {

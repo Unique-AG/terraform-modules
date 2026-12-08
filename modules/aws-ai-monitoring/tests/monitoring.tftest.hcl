@@ -329,6 +329,38 @@ run "dashboard_shows_each_region" {
     )
     error_message = "Each Web Search series should have its own widget: a widget holds one Metrics Insights query."
   }
+
+  assert {
+    condition = (
+      [for widget in jsondecode(aws_cloudwatch_dashboard.this.dashboard_body).widgets : widget.properties.metrics[0][0].expression if try(widget.properties.title, "") == "Quota nova-pro-tokens: usage per minute"][0] == "SUM([FILL(m0, 0)]) * 60 / PERIOD(m0)" &&
+      [for widget in jsondecode(aws_cloudwatch_dashboard.this.dashboard_body).widgets : widget.properties.metrics[0][0].expression if try(widget.properties.title, "") == "Quota web-search-requests: usage per second"][0] == "SUM([FILL(m0, 0), FILL(m1, 0)]) / PERIOD(m0)"
+    )
+    error_message = "Each quota chart should show usage per minute or second whatever period CloudWatch draws it at."
+  }
+}
+
+run "dashboard_splits_alarms_into_widgets_of_100" {
+  command = plan
+
+  variables {
+    regions = {
+      "us-east-1" = {
+        name_prefix     = "ac-demo-prod-use1-ai"
+        alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
+        logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        quotas = { for index in range(51) : "quota-${index}" => {
+          service_code = "bedrock"
+          quota_code   = "L-0000000A"
+          usage        = [{ namespace = "AWS/Bedrock", metric_name = "Invocations", dimensions = { ModelId = "model-${index}" } }]
+        } }
+      }
+    }
+  }
+
+  assert {
+    condition     = [for widget in jsondecode(aws_cloudwatch_dashboard.this.dashboard_body).widgets : length(widget.properties.alarms) if widget.type == "alarm"] == [100, 2]
+    error_message = "The 102 alarms of 51 quotas should fill one alarm widget of 100 and one of 2: a widget holds at most 100."
+  }
 }
 
 run "critical_alarms_also_report_recovery" {

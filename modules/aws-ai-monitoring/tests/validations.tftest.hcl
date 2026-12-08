@@ -223,6 +223,26 @@ run "quota_rejects_no_usage" {
   expect_failures = [var.regions]
 }
 
+run "quota_rejects_more_than_ten_usage_metrics" {
+  command = plan
+
+  variables {
+    regions = {
+      "us-east-1" = {
+        name_prefix     = "ac-demo-prod-use1-ai"
+        alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
+        logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        quotas = { q = { service_code = "bedrock", quota_code = "L-0000000A", usage = [
+          for index in range(11) : { namespace = "AWS/Bedrock", metric_name = "Invocations", dimensions = { ModelId = "model-${index}" } }
+        ] } }
+      }
+    }
+  }
+
+  expect_failures = [var.regions]
+}
+
 run "gateway_rejects_another_region" {
   command = plan
 

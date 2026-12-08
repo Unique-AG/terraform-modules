@@ -92,7 +92,8 @@ locals {
     ] : widget if length(config.profiles) > 0]
   }
 
-  # Each quota's usage as its alarms compute it, against the quota's value.
+  # Each quota's usage as its alarms compute it, against the quota's value. Dividing by the period keeps
+  # it per minute or second when CloudWatch widens the period for a long time range.
   quota_widgets = {
     for region, config in var.regions : region => [
       for name in sort(keys(config.quotas)) : {
@@ -106,7 +107,7 @@ locals {
           period = 60
           metrics = concat(
             [[{
-              expression = "SUM([${join(", ", [for index in range(length(config.quotas[name].usage)) : "FILL(m${index}, 0)"])}])${config.quotas[name].per == "second" ? " / 60" : ""}"
+              expression = "SUM([${join(", ", [for index in range(length(config.quotas[name].usage)) : "FILL(m${index}, 0)"])}]) ${config.quotas[name].per == "second" ? "/ PERIOD(m0)" : "* 60 / PERIOD(m0)"}"
               label      = name
               id         = "usage"
             }]],
@@ -170,12 +171,13 @@ locals {
   dashboard_widgets = flatten([
     for region in sort(keys(var.regions)) : concat(
       [{ type = "text", width = 24, height = 1, properties = { markdown = "## ${region}" } }],
-      [for alarms in [local.region_alarm_arns[region]] : {
+      # An alarm widget holds at most 100 alarms.
+      [for alarms in chunklist(local.region_alarm_arns[region], 100) : {
         type       = "alarm"
         width      = 24
         height     = 4
         properties = { title = "Alarms", alarms = alarms }
-      } if length(alarms) > 0],
+      }],
       local.profile_widgets[region],
       local.quota_widgets[region],
       local.web_search_widgets[region],
