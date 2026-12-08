@@ -199,7 +199,7 @@ If you don't have an existing kata node pool, no action is needed.
 
 | Name | Version |
 |------|---------|
-| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | 5.15.0 |
+| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | ~> 5 |
 
 ## Modules
 
