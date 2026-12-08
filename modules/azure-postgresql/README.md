@@ -13,13 +13,15 @@ No additional configuration required! Set `metric_alerts = {}` to disable if not
 
 ### ⚠️ Breaking Change: self_cmk Default Key Size (v5.0.0)
 
-`self_cmk.key_size` defaults to `4096` and `self_cmk.key_opts` to `["unwrapKey", "wrapKey"]`. A key that is not 2048 is named `<key_name>-<key_size>` and is created before the old one is destroyed.
+`self_cmk.key_size` defaults to `4096` and `self_cmk.key_opts` to `["unwrapKey", "wrapKey"]`. Only new servers get the 4096 key.
 
-**Impact**: servers on the old default rotate on apply without manual steps: Terraform creates `<key_name>-4096`, switches the server's customer-managed key in place and then deletes the 2048 key (recoverable during the vault's soft-delete retention). The plan must show `azurerm_postgresql_flexible_server` as update in-place; if it shows a replacement, stop.
+**Impact**: servers that already use `self_cmk` must set `self_cmk.key_size = 2048` before upgrading. Otherwise Terraform deletes the key the server uses and the server becomes Inaccessible.
 
-To rotate a key passed via `customer_managed_key`, create the new key next to the old one, pass the new `key_vault_key_id`, and delete the old key in a later apply.
+**Rotating an existing server to 4096**: the server switches keys in place, but Azure re-wraps the data encryption key asynchronously and the old key must stay available for [at least 2 hours](https://learn.microsoft.com/en-us/azure/postgresql/security/security-data-encryption). Pass the key via `customer_managed_key` and rotate in three applies:
 
-To keep the 2048 key, set `self_cmk.key_size = 2048`.
+1. Create the 4096 key under a new name next to the old one.
+2. Point `customer_managed_key.key_vault_key_id` at the new key. The plan must show `azurerm_postgresql_flexible_server` as update in-place.
+3. Delete the old key after the backup retention has passed and no restored server still uses it.
 
 ### ℹ️ Behavior Change: Default Monitoring Alerts (v2.1.0)
 

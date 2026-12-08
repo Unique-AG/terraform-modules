@@ -159,15 +159,11 @@ moved {
 
 resource "azurerm_key_vault_key" "psql-account-byok" {
   count        = local.self_cmk ? 1 : 0
-  name         = var.self_cmk.key_size == 2048 ? var.self_cmk.key_name : "${var.self_cmk.key_name}-${var.self_cmk.key_size}"
+  name         = var.self_cmk.key_name
   key_vault_id = var.self_cmk.key_vault_id
   key_type     = var.self_cmk.key_type
   key_size     = var.self_cmk.key_size
   key_opts     = var.self_cmk.key_opts
-
-  lifecycle {
-    create_before_destroy = true
-  }
 }
 
 resource "azurerm_monitor_metric_alert" "postgres_metric_alerts" {
