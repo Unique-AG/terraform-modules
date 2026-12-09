@@ -52,7 +52,6 @@ resource "azurerm_monitor_diagnostic_setting" "this" {
   }
 }
 
-# The single setting before 10.0.0. A caller that keeps the key "aks-diagnostic-logs" sees a move, not a replacement.
 moved {
   from = azurerm_monitor_diagnostic_setting.aks_diagnostic_logs[0]
   to   = azurerm_monitor_diagnostic_setting.this["aks-diagnostic-logs"]
