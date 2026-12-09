@@ -151,12 +151,28 @@ Prometheus-based alerts are available when `azure_prometheus_grafana_monitor` is
 
 ## Logging
 
-`log_analytics_workspace` is the shared sink. Two independent toggles control what is sent there:
+Two independent inputs control what is sent where:
 
 | Variable | What it ships | Default |
 |---|---|---|
-| `control_plane_logs` | AKS resource diagnostic logs via Azure Monitor diagnostic settings — no agent | `enabled = true`, `categories = ["cluster-autoscaler", "karpenter-events"]` |
-| `data_plane_logs` | Container Insights telemetry (container logs, perf counters, Cilium network flow logs) via the `oms_agent` add-on and a Data Collection Rule | `enabled = false` |
+| `diagnostic_settings` | AKS resource logs and metrics via Azure Monitor diagnostic settings, no agent. One map entry per setting, each with its own destinations (Log Analytics, storage account, Event Hub), log categories, category groups and metrics | `{}` (nothing sent) |
+| `data_plane_logs` | Container Insights telemetry (container logs, perf counters, Cilium network flow logs) via the `oms_agent` add-on and a Data Collection Rule, into `log_analytics_workspace` | `enabled = false` |
+
+For example, operational logs to the tenant workspace and the admin audit log to a Sentinel workspace:
+
+```hcl
+diagnostic_settings = {
+  aks-diagnostic-logs = {
+    log_analytics_workspace_id = azurerm_log_analytics_workspace.aks.id
+    log_categories             = ["cluster-autoscaler", "karpenter-events"]
+    metrics                    = ["AllMetrics"]
+  }
+  audit-to-sentinel = {
+    log_analytics_workspace_id = var.sentinel_log_analytics_workspace_id
+    log_categories             = ["kube-audit-admin"]
+  }
+}
+```
 
 For a complete customized logging setup, including Azure-native data-plane logs and caller-managed Log Analytics tables, see [the logging example](./examples/logging-test/).
 
@@ -227,7 +243,7 @@ No modules.
 | [azurerm_monitor_data_collection_rule.monitor_dcr](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/monitor_data_collection_rule) | resource |
 | [azurerm_monitor_data_collection_rule_association.ci_dcr_asc](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/monitor_data_collection_rule_association) | resource |
 | [azurerm_monitor_data_collection_rule_association.monitor_dcr_asc](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/monitor_data_collection_rule_association) | resource |
-| [azurerm_monitor_diagnostic_setting.aks_diagnostic_logs](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/monitor_diagnostic_setting) | resource |
+| [azurerm_monitor_diagnostic_setting.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/monitor_diagnostic_setting) | resource |
 | [azurerm_monitor_metric_alert.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/monitor_metric_alert) | resource |
 | [azurerm_monitor_workspace.monitor_workspace](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/monitor_workspace) | resource |
 | [azurerm_monitor_diagnostic_categories.aks](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/data-sources/monitor_diagnostic_categories) | data source |
@@ -245,7 +261,6 @@ No modules.
 | <a name="input_azure_policy_enabled"></a> [azure\_policy\_enabled](#input\_azure\_policy\_enabled) | Specifies whether Azure Policy is enabled for the Kubernetes Cluster. | `bool` | `true` | no |
 | <a name="input_azure_prometheus_grafana_monitor"></a> [azure\_prometheus\_grafana\_monitor](#input\_azure\_prometheus\_grafana\_monitor) | Specifies a Prometheus-Grafana add-on profile for the Kubernetes Cluster. | <pre>object({<br/>    enabled                = bool<br/>    azure_monitor_location = string<br/>    azure_monitor_rg_name  = string<br/>    grafana_major_version  = optional(number, 13)<br/>    identity = optional(object({<br/>      type         = string<br/>      identity_ids = optional(list(string))<br/>      }), {<br/>      type = "SystemAssigned"<br/>    })<br/>  })</pre> | <pre>{<br/>  "azure_monitor_location": "westeurope",<br/>  "azure_monitor_rg_name": "monitor-rg",<br/>  "enabled": false,<br/>  "grafana_major_version": 13,<br/>  "identity": {<br/>    "type": "SystemAssigned"<br/>  }<br/>}</pre> | no |
 | <a name="input_cluster_name"></a> [cluster\_name](#input\_cluster\_name) | The name of the Kubernetes cluster. | `string` | n/a | yes |
-| <a name="input_control_plane_logs"></a> [control\_plane\_logs](#input\_control\_plane\_logs) | AKS control-plane diagnostic logs streamed directly from Azure Monitor diagnostic settings<br/>into log\_analytics\_workspace. No agent required. Defaults to cluster-autoscaler and<br/>karpenter-events. Has no effect when log\_analytics\_workspace is null.<br/>See https://learn.microsoft.com/en-gb/azure/aks/monitor-aks-reference#resource-logs | <pre>object({<br/>    enabled    = optional(bool, true)<br/>    categories = optional(list(string), ["cluster-autoscaler", "karpenter-events"])<br/>  })</pre> | `{}` | no |
 | <a name="input_cost_analysis_enabled"></a> [cost\_analysis\_enabled](#input\_cost\_analysis\_enabled) | Specifies whether cost analysis is enabled for the Kubernetes Cluster. | `bool` | `true` | no |
 | <a name="input_custom_ca_trust_certificates_base64"></a> [custom\_ca\_trust\_certificates\_base64](#input\_custom\_ca\_trust\_certificates\_base64) | Base64-encoded PEM certificates of certificate authorities the nodes trust in addition to the system store (AKS Custom CA Trust), for example the internal CA of a private container registry. At most 10. | `list(string)` | `null` | no |
 | <a name="input_data_plane_logs"></a> [data\_plane\_logs](#input\_data\_plane\_logs) | AKS data-plane telemetry via the Container Insights add-on (the oms\_agent AKS profile)<br/>and a dedicated Data Collection Rule. Covers container logs and/or Cilium network flow<br/>logs depending on `streams`. Only needed for clusters without a self-hosted<br/>observability stack (Loki/Alloy/Tailscale) already covering this signal. Defaults to<br/>disabled. Has no effect when log\_analytics\_workspace is null. | <pre>object({<br/>    enabled = optional(bool, false)<br/>    streams = optional(list(string), ["Microsoft-ContainerInsights-Group-Default"])<br/>  })</pre> | `{}` | no |
@@ -254,6 +269,7 @@ No modules.
 | <a name="input_default_subnet_nodes_id"></a> [default\_subnet\_nodes\_id](#input\_default\_subnet\_nodes\_id) | The ID of the subnet for nodes. Primarily used for the default node pool. For additional node pools, supply subnet settings in the node\_pool\_settings for more granular control. | `string` | n/a | yes |
 | <a name="input_default_subnet_pods_id"></a> [default\_subnet\_pods\_id](#input\_default\_subnet\_pods\_id) | The ID of the subnet for pods. Primarily used for the default node pool. If not provided, the node subnet will be used for pods. While this can be null for backwards compatibility, segregating pods and nodes into separate subnets is recommended for production environments. For additional node pools, supply subnet settings in the node\_pool\_settings for more granular control. | `string` | `null` | no |
 | <a name="input_defender_log_analytics_workspace_id"></a> [defender\_log\_analytics\_workspace\_id](#input\_defender\_log\_analytics\_workspace\_id) | The ID of the Log Analytics Workspace for Microsoft Defender | `string` | `null` | no |
+| <a name="input_diagnostic_settings"></a> [diagnostic\_settings](#input\_diagnostic\_settings) | Azure Monitor diagnostic settings on the cluster, keyed by setting name. Each setting sends its<br/>resource logs and metrics, without an agent, to one or more destinations. Use one setting per destination, for<br/>example operational logs to the tenant workspace and kube-audit-admin to a Sentinel workspace.<br/>Empty by default: nothing is sent.<br/><br/>- log\_analytics\_workspace\_id, log\_analytics\_destination\_type ("Dedicated" or "AzureDiagnostics"),<br/>  storage\_account\_id, eventhub\_authorization\_rule\_id and eventhub\_name: destinations; at least one.<br/>- log\_categories: resource log categories, checked against the categories the cluster supports, for example<br/>  cluster-autoscaler, karpenter-events, kube-audit-admin.<br/>- log\_category\_groups: category groups, "audit" or "allLogs".<br/>- metrics: metric categories, for example "AllMetrics".<br/><br/>Azure allows at most five settings per resource.<br/>See https://learn.microsoft.com/en-gb/azure/aks/monitor-aks-reference#resource-logs | <pre>map(object({<br/>    log_analytics_workspace_id     = optional(string)<br/>    log_analytics_destination_type = optional(string, "Dedicated")<br/>    storage_account_id             = optional(string)<br/>    eventhub_authorization_rule_id = optional(string)<br/>    eventhub_name                  = optional(string)<br/>    log_categories                 = optional(list(string), [])<br/>    log_category_groups            = optional(list(string), [])<br/>    metrics                        = optional(list(string), [])<br/>  }))</pre> | `{}` | no |
 | <a name="input_dns_service_ip"></a> [dns\_service\_ip](#input\_dns\_service\_ip) | The DNS service IP for the Kubernetes Cluster. | `string` | `"172.20.0.10"` | no |
 | <a name="input_drain_timeout_in_minutes"></a> [drain\_timeout\_in\_minutes](#input\_drain\_timeout\_in\_minutes) | Maximum minutes AKS will wait for pods on a node to drain during an upgrade. AKS uses a short internal default (~6 min) which is too tight for slow-to-evict workloads (Kata-VM, large stateful pods, custom controllers). Range 0-1440. | `number` | `null` | no |
 | <a name="input_host_encryption_enabled"></a> [host\_encryption\_enabled](#input\_host\_encryption\_enabled) | Whether encryption at host is enabled on all node pools (default, additional and Kata). The subscription feature Microsoft.Compute/EncryptionAtHost must be registered first. Changing it on an existing pool rotates the pool. | `bool` | `false` | no |
@@ -262,7 +278,7 @@ No modules.
 | <a name="input_kubelet_identity"></a> [kubelet\_identity](#input\_kubelet\_identity) | Bring-your-own kubelet identity (the identity nodes pull images with). Null lets AKS<br/>create one in the node resource group. Requires identity.type = "UserAssigned", and<br/>the control-plane identity needs Managed Identity Operator on this identity before<br/>the cluster is created. Changing it replaces the cluster. | <pre>object({<br/>    client_id                 = string<br/>    object_id                 = string<br/>    user_assigned_identity_id = string<br/>  })</pre> | `null` | no |
 | <a name="input_kubernetes_version"></a> [kubernetes\_version](#input\_kubernetes\_version) | The Kubernetes version to use for the AKS cluster. If not specified (null), the latest stable version will be used and version changes will be ignored. If specified, version changes will be tracked. | `string` | `null` | no |
 | <a name="input_local_account_disabled"></a> [local\_account\_disabled](#input\_local\_account\_disabled) | Specifies whether the local account is disabled for the Kubernetes Cluster. | `bool` | `true` | no |
-| <a name="input_log_analytics_workspace"></a> [log\_analytics\_workspace](#input\_log\_analytics\_workspace) | The Log Analytics Workspace configuration for monitoring and logging. | <pre>object({<br/>    id                  = string<br/>    location            = string<br/>    resource_group_name = string<br/>  })</pre> | `null` | no |
+| <a name="input_log_analytics_workspace"></a> [log\_analytics\_workspace](#input\_log\_analytics\_workspace) | The Log Analytics workspace for Container Insights (data\_plane\_logs). Diagnostic settings take their destinations from diagnostic\_settings. | <pre>object({<br/>    id                  = string<br/>    location            = string<br/>    resource_group_name = string<br/>  })</pre> | `null` | no |
 | <a name="input_maintenance_window_auto_upgrade"></a> [maintenance\_window\_auto\_upgrade](#input\_maintenance\_window\_auto\_upgrade) | The maintenance window for automatic upgrades of the Kubernetes cluster. | <pre>object({<br/>    frequency    = optional(string, "Weekly")<br/>    interval     = optional(number, 2)<br/>    duration     = optional(number, 6)<br/>    day_of_week  = optional(string, "Sunday")<br/>    day_of_month = optional(number, null)<br/>    week_index   = optional(string, null)<br/>    start_time   = optional(string, "18:00")<br/>    utc_offset   = optional(string, "+00:00")<br/>    start_date   = optional(string, null)<br/>    not_allowed = optional(list(object({<br/>      start = string<br/>      end   = string<br/>    })), [])<br/>  })</pre> | `null` | no |
 | <a name="input_maintenance_window_day"></a> [maintenance\_window\_day](#input\_maintenance\_window\_day) | The day of the maintenance window. | `string` | `"Sunday"` | no |
 | <a name="input_maintenance_window_end"></a> [maintenance\_window\_end](#input\_maintenance\_window\_end) | The end hour of the maintenance window. | `number` | `23` | no |
@@ -318,6 +334,25 @@ No modules.
 <!-- END_TF_DOCS -->
 
 ## Upgrading
+
+### ~> `10.0.0`
+
+Version 10.0.0 replaces `control_plane_logs` with `diagnostic_settings`, a map of Azure Monitor diagnostic settings. Each entry has its own destinations, so logs can go to more than one place (for example a Sentinel workspace next to the tenant workspace). `log_analytics_workspace` is now only used by Container Insights (`data_plane_logs`).
+
+#### Removed variables
+
+- `control_plane_logs`
+
+#### Variable mapping
+
+| Before (9.x) | After (10.0.0) |
+|---|---|
+| `log_analytics_workspace` set, `control_plane_logs` default | `diagnostic_settings = { aks-diagnostic-logs = { log_analytics_workspace_id = <workspace id>, log_categories = ["cluster-autoscaler", "karpenter-events"], metrics = ["AllMetrics"] } }` |
+| `log_analytics_workspace` set, `control_plane_logs = { categories = [...] }` | `diagnostic_settings = { aks-diagnostic-logs = { log_analytics_workspace_id = <workspace id>, log_categories = [...], metrics = ["AllMetrics"] } }` |
+| `control_plane_logs = { enabled = false }`, or `log_analytics_workspace = null` (nothing was sent) | `diagnostic_settings = {}` |
+
+> [!IMPORTANT]
+> Nothing is sent by default in 10.0.0. Keep the key `aks-diagnostic-logs` for the setting that replaces the old one: the module moves `azurerm_monitor_diagnostic_setting.aks_diagnostic_logs[0]` to `azurerm_monitor_diagnostic_setting.this["aks-diagnostic-logs"]`, and the Azure setting keeps its name, so the plan shows a move and no replacement. Before 10.0.0, `AllMetrics` was always enabled; add `metrics = ["AllMetrics"]` to keep it.
 
 ### ~> `7.0.0`
 
