@@ -700,6 +700,10 @@ variable "network_profile" {
         SNAT idle timeout (idle_timeout_in_minutes, 4-120, Azure default 4) are properties
         of the caller's azurerm_nat_gateway resource, not this module.
 
+    pod_cidr: only for network_plugin_mode = "overlay". Null keeps the Azure default
+      (10.244.0.0/16). It cannot be replaced after creation, and it must not overlap the
+      VNet, the service CIDR or any directly connected network (peering, ExpressRoute, VPN).
+
     Cilium requirements:
       - network_data_plane = "cilium" requires network_plugin = "azure"
       - network_policy = "cilium" requires network_data_plane = "cilium"
@@ -710,6 +714,7 @@ variable "network_profile" {
     network_plugin              = optional(string, "azure")
     network_plugin_mode         = optional(string, null)
     network_policy              = optional(string)
+    pod_cidr                    = optional(string)
     service_cidr                = optional(string, "172.20.0.0/16")
     dns_service_ip              = optional(string, "172.20.0.10")
     outbound_type               = optional(string, "loadBalancer")
@@ -1095,3 +1100,75 @@ variable "default_action_group_ids" {
   }
 }
 
+
+variable "identity" {
+  description = <<-EOT
+    Control-plane identity of the cluster. The default keeps the system-assigned identity.
+
+    Use type = "UserAssigned" with exactly one identity ID when the identity needs role
+    assignments before the cluster exists, for example Network Contributor on a subnet or
+    route table that another team owns (outbound_type = "userDefinedRouting") or
+    Private DNS Zone Contributor on a bring-your-own private DNS zone. A system-assigned
+    identity only exists once the cluster is created, so it cannot receive those roles in time.
+    Changing the type on an existing cluster is done in place by Azure.
+  EOT
+  type = object({
+    type         = optional(string, "SystemAssigned")
+    identity_ids = optional(list(string), [])
+  })
+  default  = {}
+  nullable = false
+
+  validation {
+    condition     = contains(["SystemAssigned", "UserAssigned"], var.identity.type)
+    error_message = "identity.type must be SystemAssigned or UserAssigned."
+  }
+
+  validation {
+    condition     = var.identity.type == "UserAssigned" ? length(var.identity.identity_ids) == 1 : length(var.identity.identity_ids) == 0
+    error_message = "identity.identity_ids must hold exactly one ID when type is UserAssigned, and none when it is SystemAssigned."
+  }
+}
+
+variable "kubelet_identity" {
+  description = <<-EOT
+    Bring-your-own kubelet identity (the identity nodes pull images with). Null lets AKS
+    create one in the node resource group. Requires identity.type = "UserAssigned", and
+    the control-plane identity needs Managed Identity Operator on this identity before
+    the cluster is created. Changing it replaces the cluster.
+  EOT
+  type = object({
+    client_id                 = string
+    object_id                 = string
+    user_assigned_identity_id = string
+  })
+  default = null
+
+  validation {
+    condition     = var.kubelet_identity == null || var.identity.type == "UserAssigned"
+    error_message = "kubelet_identity requires identity.type = \"UserAssigned\"."
+  }
+}
+
+variable "run_command_enabled" {
+  description = "Whether the Run Command feature (az aks command invoke) is enabled on the cluster."
+  type        = bool
+  default     = true
+}
+
+variable "host_encryption_enabled" {
+  description = "Whether encryption at host is enabled on all node pools (default, additional and Kata). The subscription feature Microsoft.Compute/EncryptionAtHost must be registered first. Changing it on an existing pool rotates the pool."
+  type        = bool
+  default     = false
+}
+
+variable "custom_ca_trust_certificates_base64" {
+  description = "Base64-encoded PEM certificates of certificate authorities the nodes trust in addition to the system store (AKS Custom CA Trust), for example the internal CA of a private container registry. At most 10."
+  type        = list(string)
+  default     = null
+
+  validation {
+    condition     = var.custom_ca_trust_certificates_base64 == null ? true : length(var.custom_ca_trust_certificates_base64) <= 10
+    error_message = "custom_ca_trust_certificates_base64 accepts at most 10 certificates."
+  }
+}
