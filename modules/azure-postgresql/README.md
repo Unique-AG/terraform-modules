@@ -11,6 +11,41 @@ No additional configuration required! Set `metric_alerts = {}` to disable if not
 
 ## 🔄 Migration Guide
 
+### ⚠️ Breaking Change: self_cmk Default Key Size (v5.0.0)
+
+`self_cmk.key_size` defaults to `4096` and `self_cmk.key_opts` to `["unwrapKey", "wrapKey"]`. Only new servers get the 4096 key.
+
+**Impact** depends on how the server is encrypted:
+
+- `self_cmk = null` (no CMK or a key passed via `customer_managed_key`): nothing changes. The key is managed by the caller; to move it to 4096 follow the rotation below.
+- `self_cmk` with an explicit `key_size`: nothing changes.
+- `self_cmk` without `key_size`: set `self_cmk.key_size = 2048` before upgrading. Otherwise Terraform replaces the key the server uses and the server becomes Inaccessible.
+
+**Rotating an existing server to 4096**: the server switches keys in place, but Azure re-wraps the data encryption key asynchronously and the old key must stay available for [at least 2 hours](https://learn.microsoft.com/en-us/azure/postgresql/security/security-data-encryption).
+
+1. In one apply, keep the old key and switch to a new one:
+   - for `self_cmk`, move the module's key into the caller so the module does not destroy it, and replace `self_cmk` with `customer_managed_key`:
+
+     ```hcl
+     resource "azurerm_key_vault_key" "psql_2048" {
+       name         = "<key_name>"
+       key_vault_id = "<key_vault_id>"
+       key_type     = "RSA-HSM"
+       key_size     = 2048
+       key_opts     = ["unwrapKey", "wrapKey"]
+     }
+
+     moved {
+       from = module.<name>.azurerm_key_vault_key.psql-account-byok[0]
+       to   = azurerm_key_vault_key.psql_2048
+     }
+     ```
+
+   - create the 4096 key under a new name and point `customer_managed_key.key_vault_key_id` at it.
+
+   The plan must show `azurerm_postgresql_flexible_server` as update in-place and destroy no key.
+2. Remove the old key after the backup retention has passed and no restored server still uses it.
+
 ### ℹ️ Behavior Change: Default Monitoring Alerts (v2.1.0)
 
 Starting with version 2.1.0, the module creates monitoring alerts by default. Prior to 2.1.0, no alerts were created automatically.
@@ -345,7 +380,7 @@ No modules.
 | <a name="input_public_network_access_enabled"></a> [public\_network\_access\_enabled](#input\_public\_network\_access\_enabled) | Specifies whether this PostgreSQL Flexible Server is publicly accessible. Defaults to false | `string` | `false` | no |
 | <a name="input_resource_group_name"></a> [resource\_group\_name](#input\_resource\_group\_name) | The name of the resource group where the resources will be created. | `string` | n/a | yes |
 | <a name="input_secrets_tags"></a> [secrets\_tags](#input\_secrets\_tags) | Tags that apply to the secrets. Can be used to trigger a terraform refresh of the secrets. | `map(string)` | `{}` | no |
-| <a name="input_self_cmk"></a> [self\_cmk](#input\_self\_cmk) | Details for the self customer managed key. | <pre>object({<br/>    key_name                  = string<br/>    key_vault_id              = string<br/>    key_type                  = optional(string, "RSA-HSM")<br/>    key_size                  = optional(number, 2048)<br/>    key_opts                  = optional(list(string), ["decrypt", "encrypt", "sign", "unwrapKey", "verify", "wrapKey"])<br/>    user_assigned_identity_id = string<br/><br/>  })</pre> | `null` | no |
+| <a name="input_self_cmk"></a> [self\_cmk](#input\_self\_cmk) | Details for the self customer managed key. | <pre>object({<br/>    key_name                  = string<br/>    key_vault_id              = string<br/>    key_type                  = optional(string, "RSA-HSM")<br/>    key_size                  = optional(number, 4096)<br/>    key_opts                  = optional(list(string), ["unwrapKey", "wrapKey"])<br/>    user_assigned_identity_id = string<br/><br/>  })</pre> | `null` | no |
 | <a name="input_tags"></a> [tags](#input\_tags) | Tags for the resources. | `map(string)` | `{}` | no |
 | <a name="input_timeouts"></a> [timeouts](#input\_timeouts) | Timeout properties of the database | <pre>object({<br/>    create = optional(string)<br/>    read   = optional(string)<br/>    update = optional(string)<br/>    delete = optional(string)<br/>  })</pre> | <pre>{<br/>  "update": "30m"<br/>}</pre> | no |
 | <a name="input_username_secret_name"></a> [username\_secret\_name](#input\_username\_secret\_name) | Name of the secret containing the admin username | `string` | `null` | no |
