@@ -103,6 +103,30 @@ run "quota_follows_the_headroom" {
   }
 }
 
+run "quota_at_1_2_times_100_requests_120" {
+  command = plan
+
+  variables {
+    quota_headroom = 1.2
+    regions = {
+      "us-east-1" = {
+        invocation_logging = null
+        profiles = {
+          "ac-demo-prod-use1-nova-pro" = { system_profile_id = "us.amazon.nova-pro-v1:0" }
+        }
+        quota_requests = {
+          nova-pro-tokens = { service_code = "bedrock", quota_code = "L-0000000A", expected_peak = 100 }
+        }
+      }
+    }
+  }
+
+  assert {
+    condition     = aws_servicequotas_service_quota.this["us-east-1/nova-pro-tokens"].value == 120
+    error_message = "100 at a headroom of 1.2 should request 120, not 121."
+  }
+}
+
 run "invocation_logs_hold_metadata_only" {
   command = plan
 

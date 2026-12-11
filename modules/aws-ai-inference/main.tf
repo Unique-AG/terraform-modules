@@ -28,7 +28,9 @@ locals {
     for region, settings in var.regions : {
       for label, request in settings.quota_requests : "${region}/${label}" => merge(request, {
         region = region
-        value  = ceil(request.expected_peak * var.quota_headroom)
+        # Rounded to six decimals before ceil: a factor binary can't hold exactly, such as
+        # 1.2, would otherwise round 100 x 1.2 up to 121.
+        value = ceil(tonumber(format("%.6f", request.expected_peak * var.quota_headroom)))
       })
     }
   ]...)
