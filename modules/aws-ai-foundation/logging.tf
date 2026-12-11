@@ -47,11 +47,24 @@ resource "aws_iam_role_policy" "invocation_logging" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Sid      = "WriteTheInvocationLogStream"
-      Effect   = "Allow"
-      Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-      Resource = "arn:${local.partition}:logs:${local.region}:${local.account_id}:log-group:${var.names.invocation_log_group}:log-stream:${local.invocation_log_stream}"
-    }]
+    Statement = [
+      {
+        Sid      = "WriteTheInvocationLogStream"
+        Effect   = "Allow"
+        Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+        Resource = "arn:${local.partition}:logs:${local.region}:${local.account_id}:log-group:${var.names.invocation_log_group}:log-stream:${local.invocation_log_stream}"
+      },
+      {
+        # A caller writing to a log group under a customer managed key needs the key too,
+        # through CloudWatch Logs only.
+        Sid      = "UseTheLogsKeyThroughCloudWatchLogs"
+        Effect   = "Allow"
+        Action   = ["kms:Encrypt", "kms:ReEncrypt*", "kms:Decrypt", "kms:GenerateDataKey*", "kms:DescribeKey"]
+        Resource = aws_kms_key.logs.arn
+        Condition = {
+          StringEquals = { "kms:ViaService" = "logs.${local.region}.amazonaws.com" }
+        }
+      },
+    ]
   })
 }
