@@ -4,4 +4,4 @@ sources:
 version: 1.0.0-rc.1
 changes:
   - kind: added
-    description: "Model access in an AI services account: application inference profiles and quota requests per source Region, model invocation logging of metadata only, and the account's budget with an optional hard spend limit that denies model and search calls at 100%."
+    description: "Model access in an AI services account: application inference profiles and quota requests per source Region, and the account's model invocation logging setting, metadata only, to a log group and role the caller passes in."

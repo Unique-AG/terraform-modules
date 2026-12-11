@@ -1,13 +1,16 @@
 variable "regions" {
   description = <<-EOT
-    The account's source Regions, keyed by Region code. For each: the foundation's logs key in that Region, the name of
-    the invocation log group, the application inference profiles to create (keyed by profile name, each copying either a
-    system-defined inference profile or a foundation model), and the quota increases to request, keyed by a label, each
-    from the expected peak.
+    The account's source Regions, keyed by Region code. For each: the application inference profiles to create (keyed by
+    profile name, each copying either a system-defined inference profile or a foundation model), the quota increases to
+    request, keyed by a label, each from the expected peak, and invocation_logging: the log group and the role Amazon
+    Bedrock writes with, from the foundation layer, or null for no setting from this module. Changing a Region to null
+    deletes the setting this module made, which turns invocation logging off in that Region.
   EOT
   type = map(object({
-    logs_key_arn              = string
-    invocation_log_group_name = string
+    invocation_logging = object({
+      log_group_name = string
+      role_arn       = string
+    })
     profiles = map(object({
       system_profile_id = optional(string)
       model_id          = optional(string)
@@ -26,18 +29,13 @@ variable "regions" {
 
   validation {
     condition = alltrue([
-      for region, settings in var.regions :
-      can(regex("^arn:aws[a-z-]*:kms:${region}:[0-9]{12}:key/[a-f0-9-]{36}$", settings.logs_key_arn))
-    ])
-    error_message = "Each Region's logs_key_arn must be a key ARN (not an alias) in that Region."
-  }
-
-  validation {
-    condition = alltrue([
       for settings in values(var.regions) :
-      can(regex("^[.\\-_/#A-Za-z0-9]{1,512}$", settings.invocation_log_group_name)) && !startswith(settings.invocation_log_group_name, "aws/")
+      settings.invocation_logging == null ? true : (
+        can(regex("^[.\\-_/#A-Za-z0-9]{1,512}$", settings.invocation_logging.log_group_name)) && !startswith(settings.invocation_logging.log_group_name, "aws/") &&
+        can(regex("^arn:aws[a-z-]*:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]{1,64}$", settings.invocation_logging.role_arn))
+      )
     ])
-    error_message = "Each invocation_log_group_name must be 1 to 512 letters, digits or . - _ / #, and must not start with aws/."
+    error_message = "Each invocation_logging needs a log_group_name of 1 to 512 letters, digits or . - _ / # that doesn't start with aws/, and a role_arn that is an IAM role ARN."
   }
 
   validation {
@@ -61,118 +59,14 @@ variable "regions" {
   }
 }
 
-variable "invocation_log_retention_in_days" {
-  description = "Days the invocation log groups keep invocation records: 90 unless the installation's contract sets another period."
+variable "quota_headroom" {
+  description = "Factor over the expected peak at which quotas are requested, such as 1.5 for half as much again."
   type        = number
-  default     = 90
+  default     = 1.5
   nullable    = false
 
   validation {
-    condition     = contains([1, 3, 5, 7, 14, 30, 60, 90, 120, 150, 180, 365, 400, 545, 731, 1096, 1827, 2192, 2557, 2922, 3288, 3653], var.invocation_log_retention_in_days)
-    error_message = "invocation_log_retention_in_days must be a period CloudWatch Logs offers, such as 90."
-  }
-}
-
-variable "invocation_logging_role_name" {
-  description = "Name of the role Amazon Bedrock assumes to write invocation logs to the log groups."
-  type        = string
-
-  validation {
-    condition     = can(regex("^[A-Za-z0-9+=,.@_-]{1,64}$", var.invocation_logging_role_name))
-    error_message = "invocation_logging_role_name must be 1 to 64 letters, digits or + = , . @ _ -."
-  }
-}
-
-variable "role_path" {
-  description = "IAM path for the roles and the Deny policy this module creates. An account may put its AI roles and policies under their own path."
-  type        = string
-  default     = "/"
-  nullable    = false
-
-  validation {
-    condition     = length(var.role_path) <= 512 && can(regex("^/([A-Za-z0-9+=,.@_-]+/)*$", var.role_path))
-    error_message = "role_path must start and end with a slash, such as / or /ai/, and hold at most 512 characters."
-  }
-}
-
-variable "permissions_boundary_arn" {
-  description = "Permissions boundary for the roles this module creates, or null for none. The account's apply role may require one on every role it writes."
-  type        = string
-  nullable    = true
-
-  validation {
-    condition     = var.permissions_boundary_arn == null || can(regex("^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$", var.permissions_boundary_arn))
-    error_message = "permissions_boundary_arn must be an IAM policy ARN or null."
-  }
-}
-
-variable "budget" {
-  description = <<-EOT
-    The account's monthly cost budget in USD. Notifications at 80% and 100% of actual and forecast spend go to the alert
-    topic and the contacts (the client's owner). With spend_limit hard, an AWS Budgets action at 100% of actual spend
-    attaches a Deny on model and search calls to stop_role_arns (the gateway, search and MCP gateway roles, never the
-    canary), through the role stop_role_name and the policy stop_policy_name.
-  EOT
-  type = object({
-    name             = string
-    monthly_limit    = number
-    spend_limit      = string
-    alert_topic_arn  = string
-    contacts         = list(string)
-    stop_role_arns   = optional(list(string), [])
-    stop_role_name   = optional(string)
-    stop_policy_name = optional(string)
-  })
-
-  validation {
-    condition     = can(regex("^[^:\\\\]{1,100}$", var.budget.name))
-    error_message = "budget.name must be 1 to 100 characters without : or \\."
-  }
-
-  validation {
-    condition     = var.budget.monthly_limit > 0
-    error_message = "budget.monthly_limit must be above zero."
-  }
-
-  validation {
-    condition     = contains(["soft", "hard"], var.budget.spend_limit)
-    error_message = "budget.spend_limit must be soft or hard."
-  }
-
-  validation {
-    condition     = can(regex("^arn:aws[a-z-]*:sns:[a-z0-9-]+:[0-9]{12}:[A-Za-z0-9_-]{1,256}$", var.budget.alert_topic_arn))
-    error_message = "budget.alert_topic_arn must be an SNS topic ARN."
-  }
-
-  validation {
-    condition     = length(var.budget.contacts) <= 10 && length(distinct(var.budget.contacts)) == length(var.budget.contacts) && alltrue([for contact in var.budget.contacts : can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", contact))])
-    error_message = "budget.contacts must be at most 10 distinct email addresses."
-  }
-
-  validation {
-    condition = var.budget.spend_limit == "soft" ? (
-      length(var.budget.stop_role_arns) == 0 && var.budget.stop_role_name == null && var.budget.stop_policy_name == null
-      ) : (
-      length(var.budget.stop_role_arns) > 0 && var.budget.stop_role_name != null && var.budget.stop_policy_name != null
-    )
-    error_message = "A hard spend limit needs stop_role_arns, stop_role_name and stop_policy_name; a soft one takes none of them."
-  }
-
-  validation {
-    condition = alltrue([
-      for arn in var.budget.stop_role_arns :
-      can(regex("^arn:aws[a-z-]*:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]{1,64}$", arn))
-    ]) && length(distinct(var.budget.stop_role_arns)) == length(var.budget.stop_role_arns)
-    error_message = "budget.stop_role_arns must be distinct IAM role ARNs."
-  }
-
-  validation {
-    condition     = var.budget.stop_role_name == null || can(regex("^[A-Za-z0-9+=,.@_-]{1,64}$", var.budget.stop_role_name))
-    error_message = "budget.stop_role_name must be 1 to 64 letters, digits or + = , . @ _ -."
-  }
-
-  validation {
-    condition     = var.budget.stop_policy_name == null || can(regex("^[A-Za-z0-9+=,.@_-]{1,128}$", var.budget.stop_policy_name))
-    error_message = "budget.stop_policy_name must be 1 to 128 letters, digits or + = , . @ _ -."
+    condition     = var.quota_headroom >= 1
+    error_message = "quota_headroom must be at least 1, so no quota is requested below the expected peak."
   }
 }

@@ -8,21 +8,15 @@ mock_provider "aws" {
   mock_data "aws_partition" {
     defaults = { partition = "aws" }
   }
-
-  mock_resource "aws_iam_role" {
-    defaults = { arn = "arn:aws:iam::123456789012:role/iam-ac-demo-prod-use1-ai-role" }
-  }
-
-  mock_resource "aws_iam_policy" {
-    defaults = { arn = "arn:aws:iam::123456789012:policy/ai/iam-ac-demo-prod-use1-ai-budget-stop-deny" }
-  }
 }
 
 variables {
   regions = {
     "us-east-1" = {
-      logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-      invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+      invocation_logging = {
+        log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+        role_arn       = "arn:aws:iam::123456789012:role/ai/iam-ac-demo-prod-use1-ai-invocation-logging"
+      }
       profiles = {
         "ac-demo-prod-use1-nova-pro" = { system_profile_id = "us.amazon.nova-pro-v1:0" }
         "ac-demo-prod-use1-titan"    = { model_id = "amazon.titan-embed-text-v2:0" }
@@ -32,21 +26,11 @@ variables {
       }
     }
     "us-west-2" = {
-      logs_key_arn              = "arn:aws:kms:us-west-2:123456789012:key/00000000-0000-0000-0000-000000000004"
-      invocation_log_group_name = "/ac-demo-prod-usw2/bedrock/model-invocations"
+      invocation_logging = null
       profiles = {
         "ac-demo-prod-usw2-nova-pro" = { system_profile_id = "us.amazon.nova-pro-v1:0" }
       }
     }
-  }
-  invocation_logging_role_name = "iam-ac-demo-prod-use1-ai-invocation-logging"
-  permissions_boundary_arn     = null
-  budget = {
-    name            = "ac-demo-prod-ai-monthly"
-    monthly_limit   = 10000
-    spend_limit     = "soft"
-    alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
-    contacts        = ["owner@example.com"]
   }
 }
 
@@ -106,176 +90,49 @@ run "quota_already_higher_keeps_its_value" {
   }
 }
 
+run "quota_follows_the_headroom" {
+  command = plan
+
+  variables {
+    quota_headroom = 2
+  }
+
+  assert {
+    condition     = aws_servicequotas_service_quota.this["us-east-1/nova-pro-tokens"].value == 666 && output.quota_values["us-east-1/nova-pro-tokens"] == 666
+    error_message = "The quota should be requested at quota_headroom times the peak."
+  }
+}
+
 run "invocation_logs_hold_metadata_only" {
   command = plan
 
   assert {
-    condition = alltrue([
-      for region, config in aws_bedrock_model_invocation_logging_configuration.this :
-      config.region == region &&
-      !config.logging_config[0].text_data_delivery_enabled &&
-      !config.logging_config[0].image_data_delivery_enabled &&
-      !config.logging_config[0].video_data_delivery_enabled &&
-      !config.logging_config[0].embedding_data_delivery_enabled &&
-      config.logging_config[0].cloudwatch_config[0].log_group_name == var.regions[region].invocation_log_group_name &&
-      length(config.logging_config[0].cloudwatch_config[0].large_data_delivery_s3_config) == 0 &&
-      length(config.logging_config[0].s3_config) == 0
-    ])
-    error_message = "Each Region should log metadata only to its log group: no text, image, embedding or video data, and nothing to S3."
+    condition = (
+      aws_bedrock_model_invocation_logging_configuration.this["us-east-1"].region == "us-east-1" &&
+      !aws_bedrock_model_invocation_logging_configuration.this["us-east-1"].logging_config[0].text_data_delivery_enabled &&
+      !aws_bedrock_model_invocation_logging_configuration.this["us-east-1"].logging_config[0].image_data_delivery_enabled &&
+      !aws_bedrock_model_invocation_logging_configuration.this["us-east-1"].logging_config[0].video_data_delivery_enabled &&
+      !aws_bedrock_model_invocation_logging_configuration.this["us-east-1"].logging_config[0].embedding_data_delivery_enabled &&
+      length(aws_bedrock_model_invocation_logging_configuration.this["us-east-1"].logging_config[0].s3_config) == 0 &&
+      length(aws_bedrock_model_invocation_logging_configuration.this["us-east-1"].logging_config[0].cloudwatch_config[0].large_data_delivery_s3_config) == 0
+    )
+    error_message = "The Region should log metadata only: no text, image, embedding or video data, and nothing to S3."
+  }
+
+  assert {
+    condition = (
+      aws_bedrock_model_invocation_logging_configuration.this["us-east-1"].logging_config[0].cloudwatch_config[0].log_group_name == "/ac-demo-prod-use1/bedrock/model-invocations" &&
+      aws_bedrock_model_invocation_logging_configuration.this["us-east-1"].logging_config[0].cloudwatch_config[0].role_arn == "arn:aws:iam::123456789012:role/ai/iam-ac-demo-prod-use1-ai-invocation-logging"
+    )
+    error_message = "The Region should log to the log group and with the role it is given."
   }
 }
 
-run "log_group_keeps_90_days_under_the_logs_key" {
+run "region_without_invocation_logging_keeps_its_setting" {
   command = plan
 
   assert {
-    condition = (
-      aws_cloudwatch_log_group.invocations["us-east-1"].retention_in_days == 90 &&
-      aws_cloudwatch_log_group.invocations["us-east-1"].kms_key_id == "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002" &&
-      aws_cloudwatch_log_group.invocations["us-west-2"].region == "us-west-2"
-    )
-    error_message = "The invocation log group should keep 90 days under the Region's logs key."
+    condition     = keys(aws_bedrock_model_invocation_logging_configuration.this) == ["us-east-1"]
+    error_message = "A Region whose invocation_logging is null should get no logging configuration."
   }
-}
-
-run "logging_role_trusts_bedrock_in_this_account_and_writes_only_the_invocation_streams" {
-  command = plan
-
-  assert {
-    condition = (
-      jsondecode(aws_iam_role.invocation_logging.assume_role_policy).Statement[0].Principal.Service == "bedrock.amazonaws.com" &&
-      jsondecode(aws_iam_role.invocation_logging.assume_role_policy).Statement[0].Condition.StringEquals["aws:SourceAccount"] == "123456789012" &&
-      jsondecode(aws_iam_role.invocation_logging.assume_role_policy).Statement[0].Condition.ArnLike["aws:SourceArn"] == ["arn:aws:bedrock:us-east-1:123456789012:*", "arn:aws:bedrock:us-west-2:123456789012:*"]
-    )
-    error_message = "The logging role should trust only Bedrock in this account and its source Regions."
-  }
-
-  assert {
-    condition = jsondecode(aws_iam_role_policy.invocation_logging.policy).Statement[0].Resource == [
-      "arn:aws:logs:us-east-1:123456789012:log-group:/ac-demo-prod-use1/bedrock/model-invocations:log-stream:aws/bedrock/modelinvocations",
-      "arn:aws:logs:us-west-2:123456789012:log-group:/ac-demo-prod-usw2/bedrock/model-invocations:log-stream:aws/bedrock/modelinvocations",
-    ]
-    error_message = "The logging role should write only Bedrock's stream in each invocation log group."
-  }
-
-  assert {
-    condition     = aws_iam_role.invocation_logging.path == "/" && aws_iam_role.invocation_logging.permissions_boundary == null
-    error_message = "The logging role should sit at the root path without a boundary by default."
-  }
-}
-
-run "soft_limit_notifies_and_stops_nothing" {
-  command = plan
-
-  assert {
-    condition = (
-      aws_budgets_budget.account.limit_amount == "10000" &&
-      aws_budgets_budget.account.time_unit == "MONTHLY" &&
-      length(aws_budgets_budget.account.notification) == 4 &&
-      alltrue([
-        for n in aws_budgets_budget.account.notification :
-        n.subscriber_sns_topic_arns == toset(["arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"]) && n.subscriber_email_addresses == toset(["owner@example.com"])
-      ])
-    )
-    error_message = "The budget should notify the alert topic and the contacts at four points."
-  }
-
-  assert {
-    condition     = toset([for n in aws_budgets_budget.account.notification : "${n.notification_type}-${n.threshold}"]) == toset(["ACTUAL-80", "ACTUAL-100", "FORECASTED-80", "FORECASTED-100"])
-    error_message = "The budget should notify at 80% and 100% of actual and forecast spend."
-  }
-
-  assert {
-    condition     = length(aws_budgets_budget_action.stop) == 0 && length(aws_iam_policy.budget_stop) == 0 && length(aws_iam_role.budget_stop) == 0
-    error_message = "A soft limit should create no action, Deny policy or role."
-  }
-}
-
-run "hard_limit_attaches_the_deny_to_the_named_roles_at_100_percent" {
-  command = plan
-
-  variables {
-    role_path                = "/ai/"
-    permissions_boundary_arn = "arn:aws:iam::123456789012:policy/ai-boundary"
-    budget = {
-      name            = "ac-demo-prod-ai-monthly"
-      monthly_limit   = 10000
-      spend_limit     = "hard"
-      alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
-      contacts        = ["owner@example.com"]
-      stop_role_arns = [
-        "arn:aws:iam::123456789012:role/ai/iam-ac-demo-prod-use1-ai-gateway",
-        "arn:aws:iam::123456789012:role/ai/iam-ac-demo-prod-use1-ai-search",
-      ]
-      stop_role_name   = "iam-ac-demo-prod-use1-ai-budget-stop"
-      stop_policy_name = "iam-ac-demo-prod-use1-ai-budget-stop-deny"
-    }
-  }
-
-  assert {
-    condition = (
-      aws_budgets_budget_action.stop[0].action_type == "APPLY_IAM_POLICY" &&
-      aws_budgets_budget_action.stop[0].approval_model == "AUTOMATIC" &&
-      aws_budgets_budget_action.stop[0].notification_type == "ACTUAL" &&
-      aws_budgets_budget_action.stop[0].action_threshold[0].action_threshold_value == 100 &&
-      aws_budgets_budget_action.stop[0].definition[0].iam_action_definition[0].roles == toset(["iam-ac-demo-prod-use1-ai-gateway", "iam-ac-demo-prod-use1-ai-search"])
-    )
-    error_message = "The action should attach the policy automatically at 100% of actual spend to the named roles."
-  }
-
-  assert {
-    condition = (
-      jsondecode(aws_iam_policy.budget_stop[0].policy).Statement[0].Effect == "Deny" &&
-      jsondecode(aws_iam_policy.budget_stop[0].policy).Statement[0].Action == ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream", "bedrock-agentcore:InvokeWebSearch"]
-    )
-    error_message = "The policy should deny model and search calls."
-  }
-
-  assert {
-    condition = (
-      jsondecode(aws_iam_role_policy.budget_stop[0].policy).Statement[0].Action == ["iam:AttachRolePolicy", "iam:DetachRolePolicy"] &&
-      tolist(jsondecode(aws_iam_role_policy.budget_stop[0].policy).Statement[0].Resource) == var.budget.stop_role_arns &&
-      jsondecode(aws_iam_role_policy.budget_stop[0].policy).Statement[0].Condition.ArnEquals["iam:PolicyARN"] == "arn:aws:iam::123456789012:policy/ai/iam-ac-demo-prod-use1-ai-budget-stop-deny"
-    )
-    error_message = "The Budgets role should attach and detach only the Deny, only on the named roles."
-  }
-
-  assert {
-    condition     = jsondecode(aws_iam_role.budget_stop[0].assume_role_policy).Statement[0].Principal.Service == "budgets.amazonaws.com" && jsondecode(aws_iam_role.budget_stop[0].assume_role_policy).Statement[0].Condition.StringEquals["aws:SourceAccount"] == "123456789012"
-    error_message = "The Budgets role should trust only Budgets in this account."
-  }
-
-  assert {
-    condition = (
-      aws_iam_role.budget_stop[0].path == "/ai/" && aws_iam_role.invocation_logging.path == "/ai/" &&
-      aws_iam_policy.budget_stop[0].path == "/ai/" &&
-      aws_iam_role.budget_stop[0].permissions_boundary == "arn:aws:iam::123456789012:policy/ai-boundary" &&
-      aws_iam_role.invocation_logging.permissions_boundary == "arn:aws:iam::123456789012:policy/ai-boundary"
-    )
-    error_message = "Both roles should sit under role_path with the boundary, and the Deny under role_path."
-  }
-
-  assert {
-    condition     = toset([for s in aws_budgets_budget_action.stop[0].subscriber : "${s.subscription_type}:${s.address}"]) == toset(["SNS:arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts", "EMAIL:owner@example.com"])
-    error_message = "The stop should alert the topic and the contacts."
-  }
-}
-
-run "hard_limit_rejects_a_role_in_another_account" {
-  command = plan
-
-  variables {
-    budget = {
-      name             = "ac-demo-prod-ai-monthly"
-      monthly_limit    = 10000
-      spend_limit      = "hard"
-      alert_topic_arn  = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
-      contacts         = []
-      stop_role_arns   = ["arn:aws:iam::210987654321:role/iam-ac-demo-prod-use1-ai-gateway"]
-      stop_role_name   = "iam-ac-demo-prod-use1-ai-budget-stop"
-      stop_policy_name = "iam-ac-demo-prod-use1-ai-budget-stop-deny"
-    }
-  }
-
-  expect_failures = [aws_budgets_budget_action.stop]
 }

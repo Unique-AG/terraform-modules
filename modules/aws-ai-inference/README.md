@@ -1,39 +1,23 @@
 # aws-ai-inference
 
-Model access, invocation logging and the spend limit of an AI services account. It is the account's `ai` layer and comes after the foundation and federation layers.
+Model access in an AI services account: the models its callers may use, the quotas they need, and the account's invocation logging setting. The account's `ai` layer uses it, after the foundation and federation layers.
 
 The module creates, in each source Region it's given:
 
 - the **application inference profiles**, each a copy of a system-defined inference profile (such as `us.` or `global.`) or of a foundation model. The account's callers invoke models only through these profiles, and their charges show per profile;
-- **quota increase requests** at 1.5 times the expected peak, for Amazon Bedrock and Amazon Bedrock AgentCore quotas;
-- **model invocation logging**, metadata only: each call's time, request ID, model, calling role and token counts go to a log group under the account's logs key, kept for 90 days by default. No data type is on, so no prompt, answer, image, embedding or video is kept.
+- **quota increase requests** at `quota_headroom` times the expected peak, 1.5 by default, for Amazon Bedrock and Amazon Bedrock AgentCore quotas;
+- the **model invocation logging setting**, metadata only, unless the Region's `invocation_logging` is null: each call's time, request ID, model, calling role and token counts go to the log group it's given, written with the role it's given. No data type is on, so no prompt, answer, image, embedding or video is kept.
 
-Once for the account:
-
-- the **role Amazon Bedrock assumes** to write to the invocation log groups;
-- the **monthly cost budget**, which notifies the alert topic and the client's owner at 80% and 100% of actual and forecast spend;
-- for a **hard spend limit**, an AWS Budgets action that, at 100% of actual spend, attaches a Deny on model and search calls to the roles in `budget.stop_role_arns`, with the role Budgets assumes to do it. That role may attach and detach only that policy, and only on those roles. AWS detaches the policy at the start of the next budget period; an operator can lift it earlier by reversing the action, as a recorded change.
+The invocation logging setting covers every caller of Amazon Bedrock in the account and Region, so only one layer may set it. The log group and the role Amazon Bedrock writes with belong to the foundation layer. Changing a Region's `invocation_logging` to null deletes the setting this module made, which turns invocation logging off in that Region; to hand the setting to another layer, move it there first with a `removed` block that doesn't destroy it.
 
 ## Using it in a layer
 
-- Pass each Region's logs key from the foundation layer, and take every name from the naming module.
-- Stop the gateway, search and MCP gateway roles, never the canary's, so monitoring keeps running while the limit holds. Their own permissions must stay in inline policies, and no layer may manage their attached policies exclusively, or the next apply removes the Deny.
-- Apply this layer once the roles in `budget.stop_role_arns` exist, or add the MCP gateway's role after the gateways layer is applied.
-- The account's Atlantis apply role must be allowed to write the two roles and the Deny policy, to pass the Budgets role, and to set the permissions boundary if the account requires one.
-- A quota request above the current value opens a case with AWS. A quota already at or above the request keeps its value, and lowering a request never lowers a quota. If AWS grants less than asked, or denies it, lower `expected_peak` until 1.5 times it, rounded up, is no more than the granted value, such as 100 for a grant of 150; otherwise each apply asks again.
+- Pass each Region's invocation log group and logging role from the foundation layer, and take every profile name from the naming module.
+- A quota request above the current value opens a case with AWS. A quota already at or above the request keeps its value, and lowering a request never lowers a quota. If AWS grants less than asked, or denies it, lower `expected_peak` until `quota_headroom` times it, rounded up, is no more than the granted value, such as 100 for a grant of 150 at 1.5; otherwise each apply asks again.
 
 ## Not checked before the first apply
 
 - AWS doesn't document what Amazon Bedrock logs with every data type off, and the provider has no setting for audio data. After the first apply, check in each Region that `aws bedrock get-model-invocation-logging-configuration` shows every data type off, audio included; then make one call and check that a record arrives with `modelId`, `identity.arn` and the token counts, and without `inputBodyJson` or `outputBodyJson`. If no record arrives, metadata-only logging isn't available and the design needs another look.
-- The Budgets action takes role names. Whether AWS Budgets checks at creation that they exist isn't documented.
-
-## Scanner exceptions
-
-Each is written at the resource, with `#checkov:skip` or `#trivy:ignore`, and needs the approval of a code owner who isn't the author (AWS-STANDARD.md, Exceptions).
-
-| Rule | Resources | Reason | Compensating control | Revisit |
-|---|---|---|---|---|
-| `CKV_AWS_338` (log groups keep a year) | `aws_cloudwatch_log_group.invocations` | Invocation records are kept for the period the installation's contract sets, 90 days unless it sets another. | Retention is set in code, by `invocation_log_retention_in_days`. | When the contract's period for these records changes. |
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
@@ -59,14 +43,6 @@ No modules.
 |------|------|
 | [aws_bedrock_inference_profile.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/bedrock_inference_profile) | resource |
 | [aws_bedrock_model_invocation_logging_configuration.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/bedrock_model_invocation_logging_configuration) | resource |
-| [aws_budgets_budget.account](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/budgets_budget) | resource |
-| [aws_budgets_budget_action.stop](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/budgets_budget_action) | resource |
-| [aws_cloudwatch_log_group.invocations](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudwatch_log_group) | resource |
-| [aws_iam_policy.budget_stop](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_policy) | resource |
-| [aws_iam_role.budget_stop](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
-| [aws_iam_role.invocation_logging](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
-| [aws_iam_role_policy.budget_stop](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
-| [aws_iam_role_policy.invocation_logging](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_servicequotas_service_quota.this](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/servicequotas_service_quota) | resource |
 | [aws_caller_identity.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 | [aws_partition.current](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/partition) | data source |
@@ -76,22 +52,13 @@ No modules.
 
 | Name | Description | Type | Default | Required |
 |------|-------------|------|---------|:--------:|
-| <a name="input_budget"></a> [budget](#input\_budget) | The account's monthly cost budget in USD. Notifications at 80% and 100% of actual and forecast spend go to the alert<br/>topic and the contacts (the client's owner). With spend\_limit hard, an AWS Budgets action at 100% of actual spend<br/>attaches a Deny on model and search calls to stop\_role\_arns (the gateway, search and MCP gateway roles, never the<br/>canary), through the role stop\_role\_name and the policy stop\_policy\_name. | <pre>object({<br/>    name             = string<br/>    monthly_limit    = number<br/>    spend_limit      = string<br/>    alert_topic_arn  = string<br/>    contacts         = list(string)<br/>    stop_role_arns   = optional(list(string), [])<br/>    stop_role_name   = optional(string)<br/>    stop_policy_name = optional(string)<br/>  })</pre> | n/a | yes |
-| <a name="input_invocation_log_retention_in_days"></a> [invocation\_log\_retention\_in\_days](#input\_invocation\_log\_retention\_in\_days) | Days the invocation log groups keep invocation records: 90 unless the installation's contract sets another period. | `number` | `90` | no |
-| <a name="input_invocation_logging_role_name"></a> [invocation\_logging\_role\_name](#input\_invocation\_logging\_role\_name) | Name of the role Amazon Bedrock assumes to write invocation logs to the log groups. | `string` | n/a | yes |
-| <a name="input_permissions_boundary_arn"></a> [permissions\_boundary\_arn](#input\_permissions\_boundary\_arn) | Permissions boundary for the roles this module creates, or null for none. The account's apply role may require one on every role it writes. | `string` | n/a | yes |
-| <a name="input_regions"></a> [regions](#input\_regions) | The account's source Regions, keyed by Region code. For each: the foundation's logs key in that Region, the name of<br/>the invocation log group, the application inference profiles to create (keyed by profile name, each copying either a<br/>system-defined inference profile or a foundation model), and the quota increases to request, keyed by a label, each<br/>from the expected peak. | <pre>map(object({<br/>    logs_key_arn              = string<br/>    invocation_log_group_name = string<br/>    profiles = map(object({<br/>      system_profile_id = optional(string)<br/>      model_id          = optional(string)<br/>    }))<br/>    quota_requests = optional(map(object({<br/>      service_code  = string<br/>      quota_code    = string<br/>      expected_peak = number<br/>    })), {})<br/>  }))</pre> | n/a | yes |
-| <a name="input_role_path"></a> [role\_path](#input\_role\_path) | IAM path for the roles and the Deny policy this module creates. An account may put its AI roles and policies under their own path. | `string` | `"/"` | no |
+| <a name="input_quota_headroom"></a> [quota\_headroom](#input\_quota\_headroom) | Factor over the expected peak at which quotas are requested, such as 1.5 for half as much again. | `number` | `1.5` | no |
+| <a name="input_regions"></a> [regions](#input\_regions) | The account's source Regions, keyed by Region code. For each: the application inference profiles to create (keyed by<br/>profile name, each copying either a system-defined inference profile or a foundation model), the quota increases to<br/>request, keyed by a label, each from the expected peak, and invocation\_logging: the log group and the role Amazon<br/>Bedrock writes with, from the foundation layer, or null for no setting from this module. Changing a Region to null<br/>deletes the setting this module made, which turns invocation logging off in that Region. | <pre>map(object({<br/>    invocation_logging = object({<br/>      log_group_name = string<br/>      role_arn       = string<br/>    })<br/>    profiles = map(object({<br/>      system_profile_id = optional(string)<br/>      model_id          = optional(string)<br/>    }))<br/>    quota_requests = optional(map(object({<br/>      service_code  = string<br/>      quota_code    = string<br/>      expected_peak = number<br/>    })), {})<br/>  }))</pre> | n/a | yes |
 
 ## Outputs
 
 | Name | Description |
 |------|-------------|
-| <a name="output_budget_name"></a> [budget\_name](#output\_budget\_name) | Name of the account's budget |
-| <a name="output_budget_stop_policy_arn"></a> [budget\_stop\_policy\_arn](#output\_budget\_stop\_policy\_arn) | ARN of the Deny policy a hard spend limit attaches, or null for a soft one |
-| <a name="output_budget_stop_role_arn"></a> [budget\_stop\_role\_arn](#output\_budget\_stop\_role\_arn) | ARN of the role AWS Budgets assumes to attach the Deny, or null for a soft spend limit |
 | <a name="output_inference_profile_arns"></a> [inference\_profile\_arns](#output\_inference\_profile\_arns) | ARN of each application inference profile, by Region and profile name, for the model gateway's model list and the canary |
-| <a name="output_invocation_log_group_arns"></a> [invocation\_log\_group\_arns](#output\_invocation\_log\_group\_arns) | ARN of the invocation log group in each Region |
-| <a name="output_invocation_logging_role_arn"></a> [invocation\_logging\_role\_arn](#output\_invocation\_logging\_role\_arn) | ARN of the role Amazon Bedrock assumes to write invocation logs |
-| <a name="output_quota_values"></a> [quota\_values](#output\_quota\_values) | Quota value requested for each request, by Region and label: 1.5 times the expected peak, rounded up |
+| <a name="output_quota_values"></a> [quota\_values](#output\_quota\_values) | Quota value requested for each request, by Region and label: quota\_headroom times the expected peak, rounded up |
 <!-- END_TF_DOCS -->

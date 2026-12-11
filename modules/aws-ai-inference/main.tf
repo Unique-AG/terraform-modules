@@ -24,14 +24,11 @@ locals {
     }
   ]...)
 
-  # Quotas are raised to 1.5 times the expected peak.
-  quota_headroom = 1.5
-
   quota_requests = merge([
     for region, settings in var.regions : {
       for label, request in settings.quota_requests : "${region}/${label}" => merge(request, {
         region = region
-        value  = ceil(request.expected_peak * local.quota_headroom)
+        value  = ceil(request.expected_peak * var.quota_headroom)
       })
     }
   ]...)

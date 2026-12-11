@@ -3,8 +3,10 @@ mock_provider "aws" {}
 variables {
   regions = {
     "us-east-1" = {
-      logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-      invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+      invocation_logging = {
+        log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+        role_arn       = "arn:aws:iam::123456789012:role/ai/iam-ac-demo-prod-use1-ai-invocation-logging"
+      }
       profiles = {
         "ac-demo-prod-use1-nova-pro" = {
           system_profile_id = "us.amazon.nova-pro-v1:0"
@@ -12,15 +14,6 @@ variables {
       }
       quota_requests = {}
     }
-  }
-  invocation_logging_role_name = "iam-ac-demo-prod-use1-ai-invocation-logging"
-  permissions_boundary_arn     = null
-  budget = {
-    name            = "ac-demo-prod-ai-monthly"
-    monthly_limit   = 10000
-    spend_limit     = "soft"
-    alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
-    contacts        = ["owner@example.com"]
   }
 }
 
@@ -40,8 +33,10 @@ run "regions_reject_a_name" {
   variables {
     regions = {
       virginia = {
-        logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+        invocation_logging = {
+          log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+          role_arn       = "arn:aws:iam::123456789012:role/ai/iam-ac-demo-prod-use1-ai-invocation-logging"
+        }
         profiles = {
           "ac-demo-prod-use1-nova-pro" = {
             system_profile_id = "us.amazon.nova-pro-v1:0"
@@ -55,56 +50,16 @@ run "regions_reject_a_name" {
   expect_failures = [var.regions]
 }
 
-run "key_rejects_an_alias" {
+run "invocation_logging_rejects_the_aws_prefix" {
   command = plan
 
   variables {
     regions = {
       "us-east-1" = {
-        logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:alias/ai-logs"
-        invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
-        profiles = {
-          "ac-demo-prod-use1-nova-pro" = {
-            system_profile_id = "us.amazon.nova-pro-v1:0"
-          }
+        invocation_logging = {
+          log_group_name = "aws/bedrock"
+          role_arn       = "arn:aws:iam::123456789012:role/ai/iam-ac-demo-prod-use1-ai-invocation-logging"
         }
-        quota_requests = {}
-      }
-    }
-  }
-
-  expect_failures = [var.regions]
-}
-
-run "key_rejects_another_region" {
-  command = plan
-
-  variables {
-    regions = {
-      "us-east-1" = {
-        logs_key_arn              = "arn:aws:kms:us-west-2:123456789012:key/00000000-0000-0000-0000-000000000002"
-        invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
-        profiles = {
-          "ac-demo-prod-use1-nova-pro" = {
-            system_profile_id = "us.amazon.nova-pro-v1:0"
-          }
-        }
-        quota_requests = {}
-      }
-    }
-  }
-
-  expect_failures = [var.regions]
-}
-
-run "log_group_rejects_the_aws_prefix" {
-  command = plan
-
-  variables {
-    regions = {
-      "us-east-1" = {
-        logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        invocation_log_group_name = "aws/bedrock"
         profiles = {
           "ac-demo-prod-use1-nova-pro" = {
             system_profile_id = "us.amazon.nova-pro-v1:0"
@@ -124,8 +79,10 @@ run "profile_rejects_both_sources" {
   variables {
     regions = {
       "us-east-1" = {
-        logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+        invocation_logging = {
+          log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+          role_arn       = "arn:aws:iam::123456789012:role/ai/iam-ac-demo-prod-use1-ai-invocation-logging"
+        }
         profiles = {
           "ac-demo-prod-use1-nova-pro" = {
             system_profile_id = "us.amazon.nova-pro-v1:0"
@@ -146,8 +103,10 @@ run "profile_rejects_no_source" {
   variables {
     regions = {
       "us-east-1" = {
-        logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+        invocation_logging = {
+          log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+          role_arn       = "arn:aws:iam::123456789012:role/ai/iam-ac-demo-prod-use1-ai-invocation-logging"
+        }
         profiles = {
           "ac-demo-prod-use1-nova-pro" = {}
         }
@@ -165,8 +124,10 @@ run "profile_rejects_a_dot_in_its_name" {
   variables {
     regions = {
       "us-east-1" = {
-        logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+        invocation_logging = {
+          log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+          role_arn       = "arn:aws:iam::123456789012:role/ai/iam-ac-demo-prod-use1-ai-invocation-logging"
+        }
         profiles = {
           "ac.demo" = {
             model_id = "amazon.nova-pro-v1:0"
@@ -186,8 +147,10 @@ run "quota_rejects_a_bad_code" {
   variables {
     regions = {
       "us-east-1" = {
-        logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+        invocation_logging = {
+          log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+          role_arn       = "arn:aws:iam::123456789012:role/ai/iam-ac-demo-prod-use1-ai-invocation-logging"
+        }
         profiles = {
           "ac-demo-prod-use1-nova-pro" = {
             system_profile_id = "us.amazon.nova-pro-v1:0"
@@ -213,8 +176,10 @@ run "quota_rejects_a_zero_peak" {
   variables {
     regions = {
       "us-east-1" = {
-        logs_key_arn              = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        invocation_log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+        invocation_logging = {
+          log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+          role_arn       = "arn:aws:iam::123456789012:role/ai/iam-ac-demo-prod-use1-ai-invocation-logging"
+        }
         profiles = {
           "ac-demo-prod-use1-nova-pro" = {
             system_profile_id = "us.amazon.nova-pro-v1:0"
@@ -234,231 +199,35 @@ run "quota_rejects_a_zero_peak" {
   expect_failures = [var.regions]
 }
 
-run "retention_rejects_a_period_cloudwatch_lacks" {
+run "invocation_logging_rejects_a_policy_as_role" {
   command = plan
 
   variables {
-    invocation_log_retention_in_days = 100
-  }
-
-  expect_failures = [var.invocation_log_retention_in_days]
-}
-
-run "logging_role_rejects_a_slash" {
-  command = plan
-
-  variables {
-    invocation_logging_role_name = "ai/logging"
-  }
-
-  expect_failures = [var.invocation_logging_role_name]
-}
-
-run "role_path_rejects_a_missing_trailing_slash" {
-  command = plan
-
-  variables {
-    role_path = "/ai"
-  }
-
-  expect_failures = [var.role_path]
-}
-
-run "boundary_rejects_a_role_arn" {
-  command = plan
-
-  variables {
-    permissions_boundary_arn = "arn:aws:iam::123456789012:role/boundary"
-  }
-
-  expect_failures = [var.permissions_boundary_arn]
-}
-
-run "budget_rejects_a_colon_in_its_name" {
-  command = plan
-
-  variables {
-    budget = {
-      name            = "ai:monthly"
-      monthly_limit   = 10000
-      spend_limit     = "soft"
-      alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
-      contacts        = ["owner@example.com"]
+    regions = {
+      "us-east-1" = {
+        invocation_logging = {
+          log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+          role_arn       = "arn:aws:iam::123456789012:policy/ai/iam-ac-demo-prod-use1-ai-invocation-logging"
+        }
+        profiles = {
+          "ac-demo-prod-use1-nova-pro" = {
+            system_profile_id = "us.amazon.nova-pro-v1:0"
+          }
+        }
+        quota_requests = {}
+      }
     }
   }
 
-  expect_failures = [var.budget]
+  expect_failures = [var.regions]
 }
 
-run "budget_rejects_a_zero_limit" {
+run "quota_headroom_rejects_less_than_the_peak" {
   command = plan
 
   variables {
-    budget = {
-      name            = "ac-demo-prod-ai-monthly"
-      monthly_limit   = 0
-      spend_limit     = "soft"
-      alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
-      contacts        = ["owner@example.com"]
-    }
+    quota_headroom = 0.9
   }
 
-  expect_failures = [var.budget]
-}
-
-run "budget_rejects_an_unknown_spend_limit" {
-  command = plan
-
-  variables {
-    budget = {
-      name            = "ac-demo-prod-ai-monthly"
-      monthly_limit   = 10000
-      spend_limit     = "strict"
-      alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
-      contacts        = ["owner@example.com"]
-    }
-  }
-
-  expect_failures = [var.budget]
-}
-
-run "budget_rejects_a_queue_as_topic" {
-  command = plan
-
-  variables {
-    budget = {
-      name            = "ac-demo-prod-ai-monthly"
-      monthly_limit   = 10000
-      spend_limit     = "soft"
-      alert_topic_arn = "arn:aws:sqs:us-east-1:123456789012:alerts"
-      contacts        = ["owner@example.com"]
-    }
-  }
-
-  expect_failures = [var.budget]
-}
-
-run "budget_rejects_a_contact_without_a_domain" {
-  command = plan
-
-  variables {
-    budget = {
-      name            = "ac-demo-prod-ai-monthly"
-      monthly_limit   = 10000
-      spend_limit     = "soft"
-      alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
-      contacts        = ["owner"]
-    }
-  }
-
-  expect_failures = [var.budget]
-}
-
-run "budget_rejects_eleven_contacts" {
-  command = plan
-
-  variables {
-    budget = {
-      name            = "ac-demo-prod-ai-monthly"
-      monthly_limit   = 10000
-      spend_limit     = "soft"
-      alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
-      contacts        = ["owner0@example.com", "owner1@example.com", "owner2@example.com", "owner3@example.com", "owner4@example.com", "owner5@example.com", "owner6@example.com", "owner7@example.com", "owner8@example.com", "owner9@example.com", "owner10@example.com"]
-    }
-  }
-
-  expect_failures = [var.budget]
-}
-
-run "soft_limit_rejects_stop_roles" {
-  command = plan
-
-  variables {
-    budget = {
-      name            = "ac-demo-prod-ai-monthly"
-      monthly_limit   = 10000
-      spend_limit     = "soft"
-      alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
-      contacts        = ["owner@example.com"]
-      stop_role_arns  = ["arn:aws:iam::123456789012:role/iam-ac-demo-prod-use1-ai-gateway"]
-    }
-  }
-
-  expect_failures = [var.budget]
-}
-
-run "hard_limit_needs_stop_roles" {
-  command = plan
-
-  variables {
-    budget = {
-      name             = "ac-demo-prod-ai-monthly"
-      monthly_limit    = 10000
-      spend_limit      = "hard"
-      alert_topic_arn  = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
-      contacts         = ["owner@example.com"]
-      stop_role_arns   = []
-      stop_role_name   = "iam-ac-demo-prod-use1-ai-budget-stop"
-      stop_policy_name = "iam-ac-demo-prod-use1-ai-budget-stop-deny"
-    }
-  }
-
-  expect_failures = [var.budget]
-}
-
-run "hard_limit_rejects_a_policy_arn_as_role" {
-  command = plan
-
-  variables {
-    budget = {
-      name             = "ac-demo-prod-ai-monthly"
-      monthly_limit    = 10000
-      spend_limit      = "hard"
-      alert_topic_arn  = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
-      contacts         = ["owner@example.com"]
-      stop_role_arns   = ["arn:aws:iam::123456789012:policy/gateway"]
-      stop_role_name   = "iam-ac-demo-prod-use1-ai-budget-stop"
-      stop_policy_name = "iam-ac-demo-prod-use1-ai-budget-stop-deny"
-    }
-  }
-
-  expect_failures = [var.budget]
-}
-
-run "hard_limit_rejects_a_slash_in_the_stop_role_name" {
-  command = plan
-
-  variables {
-    budget = {
-      name             = "ac-demo-prod-ai-monthly"
-      monthly_limit    = 10000
-      spend_limit      = "hard"
-      alert_topic_arn  = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
-      contacts         = ["owner@example.com"]
-      stop_role_arns   = ["arn:aws:iam::123456789012:role/iam-ac-demo-prod-use1-ai-gateway"]
-      stop_role_name   = "ai/stop"
-      stop_policy_name = "iam-ac-demo-prod-use1-ai-budget-stop-deny"
-    }
-  }
-
-  expect_failures = [var.budget]
-}
-
-run "hard_limit_rejects_a_slash_in_the_stop_policy_name" {
-  command = plan
-
-  variables {
-    budget = {
-      name             = "ac-demo-prod-ai-monthly"
-      monthly_limit    = 10000
-      spend_limit      = "hard"
-      alert_topic_arn  = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
-      contacts         = ["owner@example.com"]
-      stop_role_arns   = ["arn:aws:iam::123456789012:role/iam-ac-demo-prod-use1-ai-gateway"]
-      stop_role_name   = "iam-ac-demo-prod-use1-ai-budget-stop"
-      stop_policy_name = "ai/deny"
-    }
-  }
-
-  expect_failures = [var.budget]
+  expect_failures = [var.quota_headroom]
 }
