@@ -24,6 +24,10 @@ variable "cognitive_accounts" {
     This module mirrors the Azure portal: if `log_category_groups` is non-empty, `log_categories` is ignored (group takes precedence).
     `log_category_groups` is dynamic — new categories Azure adds to the group are auto-enabled.
     `log_categories` locks the exact list. Valid values for OpenAI: Audit, AzureOpenAIRequestUsage, RequestResponse, Trace.
+
+    `identity`: optional managed identity of the account. `type` is `SystemAssigned`, `UserAssigned` or `SystemAssigned, UserAssigned`.
+    `identity_ids` lists the user-assigned identities. If `customer_managed_key` is set, its user-assigned identity is always added.
+    If both are null, the account has no managed identity.
   EOT
   type = map(object({
     custom_subdomain_name                    = string
@@ -44,6 +48,11 @@ variable "cognitive_accounts" {
         client_id   = string
         resource_id = string
       })
+    }))
+
+    identity = optional(object({
+      type         = string
+      identity_ids = optional(list(string), [])
     }))
 
     private_endpoint = optional(object({
@@ -71,6 +80,20 @@ variable "cognitive_accounts" {
     }))
 
   }))
+  validation {
+    condition = alltrue([
+      for account in var.cognitive_accounts :
+      account.identity == null || contains(["SystemAssigned", "UserAssigned", "SystemAssigned, UserAssigned"], try(account.identity.type, ""))
+    ])
+    error_message = "identity.type must be one of: 'SystemAssigned', 'UserAssigned', 'SystemAssigned, UserAssigned'"
+  }
+  validation {
+    condition = alltrue([
+      for account in var.cognitive_accounts :
+      account.identity == null || !strcontains(try(account.identity.type, ""), "UserAssigned") || length(try(account.identity.identity_ids, [])) > 0 || account.customer_managed_key != null
+    ])
+    error_message = "identity.identity_ids must list at least one identity when identity.type contains 'UserAssigned'"
+  }
   validation {
     condition     = length(keys(var.cognitive_accounts)) > 0
     error_message = "cognitive_accounts cannot be empty"
