@@ -102,14 +102,16 @@ run "targets_reject_none" {
   expect_failures = [var.targets]
 }
 
-run "targets_reject_a_trailing_hyphen" {
+run "targets_accept_a_trailing_hyphen" {
   command = plan
 
   variables {
     targets = { web-search- = { connector_id = "web-search", configuration_name = "WebSearch" } }
+    rate_limits = {
+      per_target = { web-search- = { requests_per_minute = 600, connections_per_second = 10 } }
+      per_user   = { requests_per_minute = 30, connections_per_second = 2 }
+    }
   }
-
-  expect_failures = [var.targets]
 }
 
 run "targets_reject_an_unapproved_connector" {
@@ -132,13 +134,24 @@ run "targets_reject_parameters_that_are_not_json" {
   expect_failures = [var.targets]
 }
 
-run "rate_limits_reject_zero" {
+run "rate_limits_accept_zero_to_block" {
   command = plan
 
   variables {
     rate_limits = {
-      per_target = { web-search = { requests_per_minute = 600, connections_per_second = 10 } }
-      per_user   = { requests_per_minute = 0, connections_per_second = 2 }
+      per_target = { web-search = { requests_per_minute = 0, connections_per_second = 0 } }
+      per_user   = { requests_per_minute = 30, connections_per_second = 2 }
+    }
+  }
+}
+
+run "rate_limits_reject_more_than_ten_million" {
+  command = plan
+
+  variables {
+    rate_limits = {
+      per_target = { web-search = { requests_per_minute = 10000001, connections_per_second = 10 } }
+      per_user   = { requests_per_minute = 30, connections_per_second = 2 }
     }
   }
 
@@ -216,5 +229,50 @@ run "name_accepts_48_letters_or_digits_with_hyphens" {
 
   variables {
     name = "abcdefghij-abcdefghij-abcdefghij-abcdefghij-abcdefgh"
+  }
+}
+
+run "data_key_accepts_a_multi_region_key" {
+  command = plan
+
+  variables {
+    data_key_arn = "arn:aws:kms:us-east-1:123456789012:key/mrk-0123456789abcdef0123456789abcdef"
+  }
+}
+
+run "role_path_accepts_printable_ascii" {
+  command = plan
+
+  variables {
+    role_path = "/ai~team+ops/eu/"
+  }
+}
+
+run "role_path_rejects_a_space" {
+  command = plan
+
+  variables {
+    role_path = "/ai team/"
+  }
+
+  expect_failures = [var.role_path]
+}
+
+run "permissions_boundary_accepts_an_aws_managed_policy" {
+  command = plan
+
+  variables {
+    permissions_boundary_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
+  }
+}
+
+run "issuer_accepts_a_port" {
+  command = plan
+
+  variables {
+    authorizer = {
+      issuer_url      = "https://ID.example.com:8443/oauth/v2"
+      allowed_clients = ["000000000000000001"]
+    }
   }
 }

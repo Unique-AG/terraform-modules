@@ -44,7 +44,7 @@ Every variable has a type and a description. Add a `validation` block for every 
 
 An input with no value that is right for every caller is required, as [explicitness](./DESIGN.md#explicitness) asks. Don't give it a placeholder default such as `000000000000`, a default Region or `unspecified`.
 
-A validation accepts every value AWS accepts and rejects the rest. Take the format from the service's API reference: IAM names, for example, are unique regardless of case, and a multi-Region KMS key ID starts with `mrk-`.
+A validation accepts every value AWS accepts and rejects the rest, except where another rule of this standard or the module's own use of the value needs less, such as IAC-06's customer managed keys or a name AWS turns into a lowercase ID that a trust policy matches; the variable's description then says which. Take the format from the service's API reference: IAM names, for example, are unique regardless of case, and a multi-Region KMS key ID starts with `mrk-`.
 
 Terraform skips the right-hand side of `&&` and `||` only from 1.12; earlier releases evaluate both sides, so `var.config == null || var.config.enabled` fails when `var.config` is null. While `required_version` admits a release before 1.12, write the guard as a conditional, which reports errors only from the branch it takes: `var.config == null ? true : var.config.enabled`. Wrapping the condition in `try(..., false)` turns that case into false, not true. Don't wrap a condition in `can()` either: it is true whenever the condition evaluates, even to false.
 

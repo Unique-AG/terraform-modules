@@ -1,5 +1,5 @@
 variable "name" {
-  description = "Name of the gateway. AWS derives the gateway's ID from it, so it's lowercase."
+  description = "Name of the gateway: at most 48 letters or digits, as AWS allows. AWS derives the gateway's ID from it, so it's lowercase."
   type        = string
 
   validation {
@@ -13,7 +13,7 @@ variable "data_key_arn" {
   type        = string
 
   validation {
-    condition     = can(regex("^arn:aws[a-z-]*:kms:[a-z0-9-]+:[0-9]{12}:key/[a-f0-9-]{36}$", var.data_key_arn))
+    condition     = can(regex("^arn:aws[a-z-]*:kms:[a-z0-9-]+:[0-9]{12}:key/(mrk-[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$", var.data_key_arn))
     error_message = "data_key_arn must be a KMS key ARN, not an alias."
   }
 }
@@ -30,8 +30,8 @@ variable "authorizer" {
   })
 
   validation {
-    condition     = can(regex("^https://[a-z0-9.-]+(/[A-Za-z0-9._~-]+)*/?$", var.authorizer.issuer_url))
-    error_message = "authorizer.issuer_url must be an https URL without a port, query or fragment."
+    condition     = can(regex("^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)*/?$", var.authorizer.issuer_url))
+    error_message = "authorizer.issuer_url must be an https URL without a query or fragment, as the module adds the discovery path to it."
   }
 
   validation {
@@ -59,8 +59,8 @@ variable "targets" {
   }))
 
   validation {
-    condition     = length(var.targets) > 0 && alltrue([for name in keys(var.targets) : can(regex("^([0-9a-zA-Z][-]?){1,100}$", name)) && !endswith(name, "-")])
-    error_message = "targets must name at least one target, each 1 to 100 letters or digits, in groups joined by single hyphens."
+    condition     = length(var.targets) > 0 && alltrue([for name in keys(var.targets) : can(regex("^([0-9a-zA-Z][-]?){1,100}$", name))])
+    error_message = "targets must name at least one target, each 1 to 100 letters or digits, each followed by at most one hyphen."
   }
 
   validation {
@@ -78,7 +78,7 @@ variable "rate_limits" {
   description = <<-EOT
     The gateway's own limits, below the AWS quotas: requests per minute, and connections, which count the requests started
     each second plus those still in flight, for each target (every target must be listed), and for each user, by the token's
-    sub claim.
+    sub claim. A rate of 0 blocks the target, or every user.
   EOT
   type = object({
     per_target = map(object({
@@ -94,10 +94,11 @@ variable "rate_limits" {
   validation {
     condition = alltrue([
       for limit in concat(values(var.rate_limits.per_target), [var.rate_limits.per_user]) :
-      limit.requests_per_minute >= 1 && limit.connections_per_second >= 1 &&
+      limit.requests_per_minute >= 0 && limit.requests_per_minute <= 10000000 &&
+      limit.connections_per_second >= 0 && limit.connections_per_second <= 10000000 &&
       floor(limit.requests_per_minute) == limit.requests_per_minute && floor(limit.connections_per_second) == limit.connections_per_second
     ])
-    error_message = "Every rate must be a whole number of at least 1."
+    error_message = "Every rate must be a whole number from 0 to 10,000,000."
   }
 
   validation {
@@ -123,8 +124,8 @@ variable "role_path" {
   nullable    = false
 
   validation {
-    condition     = length(var.role_path) <= 512 && can(regex("^/([A-Za-z0-9+=,.@_-]+/)*$", var.role_path))
-    error_message = "role_path must start and end with a slash, such as / or /ai/, and hold at most 512 characters."
+    condition     = length(var.role_path) <= 512 && can(regex("^(/|/[\\x21-\\x7F]+/)$", var.role_path))
+    error_message = "role_path must be / or start and end with a slash, such as /ai/, with printable ASCII between, and hold at most 512 characters."
   }
 }
 
@@ -134,7 +135,7 @@ variable "permissions_boundary_arn" {
   nullable    = true
 
   validation {
-    condition     = var.permissions_boundary_arn == null || can(regex("^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$", var.permissions_boundary_arn))
+    condition     = var.permissions_boundary_arn == null || can(regex("^arn:aws[a-z-]*:iam::([0-9]{12}|aws):policy/.+$", var.permissions_boundary_arn))
     error_message = "permissions_boundary_arn must be an IAM policy ARN or null."
   }
 }
