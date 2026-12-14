@@ -54,7 +54,7 @@ variable "regions" {
     condition = alltrue([
       for region, config in var.regions :
       can(regex("^arn:aws[a-z-]*:sns:${region}:[0-9]{12}:[A-Za-z0-9_-]{1,256}$", config.alert_topic_arn)) &&
-      can(regex("^arn:aws[a-z-]*:kms:${region}:[0-9]{12}:key/[a-f0-9-]{36}$", config.logs_key_arn))
+      can(regex("^arn:aws[a-z-]*:kms:${region}:[0-9]{12}:key/(mrk-[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$", config.logs_key_arn))
     ])
     error_message = "Each Region's alert_topic_arn must be an SNS topic ARN and its logs_key_arn a KMS key ARN (not an alias), both in that Region."
   }
@@ -129,7 +129,7 @@ variable "canary" {
   }
 
   validation {
-    condition     = can(regex("^[A-Za-z0-9._/#:-]{1,255}$", var.canary.metric_namespace)) && !startswith(var.canary.metric_namespace, "AWS/")
+    condition     = can(regex("^[A-Za-z0-9._/#: -]{1,255}$", var.canary.metric_namespace)) && !startswith(var.canary.metric_namespace, "AWS/")
     error_message = "canary.metric_namespace must be a custom CloudWatch namespace, not one starting with AWS/."
   }
 
@@ -178,8 +178,8 @@ variable "role_path" {
   nullable    = false
 
   validation {
-    condition     = length(var.role_path) <= 512 && can(regex("^/([A-Za-z0-9+=,.@_-]+/)*$", var.role_path))
-    error_message = "role_path must start and end with a slash, such as / or /ai/, and hold at most 512 characters."
+    condition     = length(var.role_path) <= 512 && can(regex("^(/|/[\\x21-\\x7F]+/)$", var.role_path))
+    error_message = "role_path must be / or start and end with a slash, such as /ai/, with printable ASCII between, and hold at most 512 characters."
   }
 }
 
@@ -189,7 +189,7 @@ variable "permissions_boundary_arn" {
   nullable    = true
 
   validation {
-    condition     = var.permissions_boundary_arn == null || can(regex("^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$", var.permissions_boundary_arn))
+    condition     = var.permissions_boundary_arn == null || can(regex("^arn:aws[a-z-]*:iam::([0-9]{12}|aws):policy/.+$", var.permissions_boundary_arn))
     error_message = "permissions_boundary_arn must be an IAM policy ARN or null."
   }
 }

@@ -368,3 +368,57 @@ run "dashboard_rejects_spaces" {
 
   expect_failures = [var.dashboard_name]
 }
+
+run "logs_key_accepts_a_multi_region_key" {
+  command = plan
+
+  variables {
+    regions = {
+      us-east-1 = {
+        name_prefix     = "ac-demo-prod-use1-ai"
+        alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
+        logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/mrk-0123456789abcdef0123456789abcdef"
+        profiles = {
+          nova-pro = {
+            arn               = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcdef123456"
+            latency_target_ms = 5000
+          }
+        }
+      }
+    }
+  }
+}
+
+run "role_path_accepts_printable_ascii" {
+  command = plan
+
+  variables {
+    role_path = "/ai~team+ops/eu/"
+  }
+}
+
+run "role_path_rejects_a_space" {
+  command = plan
+
+  variables {
+    role_path = "/ai team/"
+  }
+
+  expect_failures = [var.role_path]
+}
+
+run "boundary_accepts_an_aws_managed_policy" {
+  command = plan
+
+  variables {
+    permissions_boundary_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
+  }
+}
+
+run "canary_accepts_a_namespace_with_a_space" {
+  command = plan
+
+  variables {
+    canary = { role_name = "iam-ac-demo-prod-use1-ai-canary", metric_namespace = "AI Services/Canary" }
+  }
+}
