@@ -12,6 +12,7 @@ module "document_intelligence" {
       location         = "switzerlandnorth"
       account_kind     = "FormRecognizer"
       account_sku_name = "S0"
+      identity         = { type = "SystemAssigned" }
     }
   }
   tags = {

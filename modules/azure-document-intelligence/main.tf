@@ -11,10 +11,13 @@ resource "azurerm_cognitive_account" "aca" {
   custom_subdomain_name         = each.value.custom_subdomain_name
 
   dynamic "identity" {
-    for_each = each.value.customer_managed_key != null ? [1] : []
+    for_each = each.value.identity != null || each.value.customer_managed_key != null ? [1] : []
     content {
-      type         = "UserAssigned"
-      identity_ids = [each.value.customer_managed_key.user_assigned_identity.resource_id]
+      type = join(", ", compact([
+        strcontains(try(each.value.identity.type, ""), "SystemAssigned") ? "SystemAssigned" : "",
+        length(local.user_assigned_identity_ids[each.key]) > 0 ? "UserAssigned" : "",
+      ]))
+      identity_ids = length(local.user_assigned_identity_ids[each.key]) > 0 ? local.user_assigned_identity_ids[each.key] : null
     }
   }
 
@@ -29,6 +32,14 @@ locals {
     for account_key, account in var.accounts :
     account_key => coalesce(account.diagnostic_settings, var.diagnostic_settings)
     if account.diagnostic_settings != null || var.diagnostic_settings != null
+  }
+
+  # User-assigned identities per account: the ones from `identity` plus the one that reads the customer-managed key.
+  user_assigned_identity_ids = {
+    for k, v in var.accounts : k => distinct(concat(
+      coalesce(try(v.identity.identity_ids, null), []),
+      v.customer_managed_key != null ? [v.customer_managed_key.user_assigned_identity.resource_id] : []
+    ))
   }
 
   accounts_with_cmk = {

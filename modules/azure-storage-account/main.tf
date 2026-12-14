@@ -182,11 +182,15 @@ resource "azurerm_storage_management_policy" "default" {
 
 resource "azurerm_key_vault_key" "storage-account-byok" {
   count        = local.self_cmk ? 1 : 0
-  name         = var.self_cmk.key_name
+  name         = var.self_cmk.key_size == 2048 ? var.self_cmk.key_name : "${var.self_cmk.key_name}-${var.self_cmk.key_size}"
   key_vault_id = var.self_cmk.key_vault_id
   key_type     = var.self_cmk.key_type
   key_size     = var.self_cmk.key_size
   key_opts     = var.self_cmk.key_opts
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 resource "azurerm_storage_account_customer_managed_key" "storage_account_cmk" {
