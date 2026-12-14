@@ -50,7 +50,6 @@ resource "aws_iam_role" "service" {
   })
 }
 
-# Inline, so a Budgets action's Deny attached to this role stays until the budget lifts it.
 resource "aws_iam_role_policy" "service" {
   name = "call-approved-tools"
   role = aws_iam_role.service.id

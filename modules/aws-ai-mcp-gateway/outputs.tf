@@ -14,7 +14,7 @@ output "gateway_url" {
 }
 
 output "service_role_arn" {
-  description = "ARN of the gateway's service role, for a hard spend limit's stop_role_arns"
+  description = "ARN of the gateway's service role"
   value       = aws_iam_role.service.arn
 }
 

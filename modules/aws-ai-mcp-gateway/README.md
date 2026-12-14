@@ -8,7 +8,7 @@ The module creates:
 
 - the **gateway**, encrypted with the foundation's data key;
 - a **target** for each approved tool. Today the module authorises only the AgentCore Web Search connector (`web-search`); a new kind of tool is a new release of this module, once the tool is approved;
-- the gateway's **service role**, which AgentCore assumes for this gateway only. It may invoke the gateway, call each target's service (Web Search on the AWS tool in the gateway's Region), and use the data key only through AgentCore and only for this gateway. Its permissions are in one inline policy, so a Budgets action's Deny stays attached;
+- the gateway's **service role**, which AgentCore assumes for this gateway only. It may invoke the gateway, call each target's service (Web Search on the AWS tool in the gateway's Region), and use the data key only through AgentCore and only for this gateway. Its permissions are in one inline policy;
 - **rate limits**, below the AWS quotas: requests per minute and connections per second for each target, and for each user by the token's `sub` claim, each user with their own bucket. Rate limits fail open, as AWS documents, so they cap load rather than access.
 
 The gateway has no application logs: AgentCore writes request and response bodies into them, and the account keeps no content. Its metrics cover it, and so do the CloudTrail data events of its calls where a trail records them; CloudTrail redacts their arguments and results.
@@ -18,7 +18,6 @@ The gateway has no application logs: AgentCore writes request and response bodie
 - The gateway sits in the provider's Region, which must offer each target, such as Web Search. Configure the `awscc` provider for the same Region: the rate limits exist only through Cloud Control.
 - Pass the data key from the foundation layer in that Region, and take every name from the naming module. The gateway's name is lowercase, as AWS derives the gateway's ID from it.
 - Put the Zitadel issuer only in the account's variables file. It may hold a client's domain, so keep it out of names, tags and descriptions.
-- Add `service_role_arn` to the `ai` layer's `budget.stop_role_arns` for a hard spend limit.
 - Give `gateway_url` to MCP Hub's server entry and to node-chat's `MCP_ALLOWED_ENDPOINTS`.
 - For a record of each call, have a trail record the data events of `AWS::BedrockAgentCore::Gateway` with an advanced event selector. A trail that records only management events has none.
 - The account's Atlantis apply role must be allowed to write the service role and to set the permissions boundary if the account requires one. The account's boundary must allow the service role's actions: `bedrock-agentcore:InvokeGateway`, `bedrock-agentcore:InvokeWebSearch`, and `kms:DescribeKey`, `kms:Decrypt`, `kms:GenerateDataKey` and `kms:CreateGrant`.
@@ -81,7 +80,7 @@ No modules.
 | <a name="output_gateway_arn"></a> [gateway\_arn](#output\_gateway\_arn) | ARN of the MCP gateway |
 | <a name="output_gateway_id"></a> [gateway\_id](#output\_gateway\_id) | ID of the MCP gateway, for its metrics and alarms |
 | <a name="output_gateway_url"></a> [gateway\_url](#output\_gateway\_url) | URL of the MCP gateway, for MCP Hub's server entry and node-chat's MCP\_ALLOWED\_ENDPOINTS |
-| <a name="output_service_role_arn"></a> [service\_role\_arn](#output\_service\_role\_arn) | ARN of the gateway's service role, for a hard spend limit's stop\_role\_arns |
+| <a name="output_service_role_arn"></a> [service\_role\_arn](#output\_service\_role\_arn) | ARN of the gateway's service role |
 | <a name="output_service_role_name"></a> [service\_role\_name](#output\_service\_role\_name) | Name of the gateway's service role |
 | <a name="output_target_ids"></a> [target\_ids](#output\_target\_ids) | ID of each target, by target name |
 <!-- END_TF_DOCS -->
