@@ -46,9 +46,9 @@ An input with no value that is right for every caller is required, as [explicitn
 
 A validation accepts every value AWS accepts and rejects the rest. Take the format from the service's API reference: IAM names, for example, are unique regardless of case, and a multi-Region KMS key ID starts with `mrk-`.
 
-Terraform skips the right-hand side of `&&` and `||` only from 1.12; earlier releases evaluate both sides, so `can(cidrhost(c, 0)) && cidrsubnet(c, 8, 0) != ""` still fails on an invalid `c`. While `required_version` admits a release before 1.12, write a condition that can fail as `try(<condition>, false)`, which keeps its result and turns an error into false. Don't wrap a condition in `can()`: it is true whenever the condition evaluates, even to false.
+Terraform skips the right-hand side of `&&` and `||` only from 1.12; earlier releases evaluate both sides, so `var.config == null || var.config.enabled` fails when `var.config` is null. While `required_version` admits a release before 1.12, write the guard as a conditional, which evaluates only the branch it takes: `var.config == null ? true : var.config.enabled`. Wrapping the condition in `try(..., false)` turns that case into false, not true. Don't wrap a condition in `can()` either: it is true whenever the condition evaluates, even to false.
 
-Expose a module's behaviour as a validated variable instead of hard-coding it inside the module: thresholds, multipliers and the actions a Deny or an alarm covers included. The actions a module's own roles are allowed stay in code, named as IAC-05 asks, so no caller can widen them. Use the name other modules already use for the same value, not a synonym.
+Expose a module's behaviour as a validated variable instead of hard-coding it inside the module: thresholds, multipliers and the actions a budget or an alarm takes included. The actions a module's own policies allow or deny stay in code, named as IAC-05 asks, so no caller can widen or weaken them. Use the name other modules already use for the same value, not a synonym.
 
 **Checked by:** the gate (`terraform validate`, TFLint `terraform_typed_variables`, and `terraform_documented_variables` for modules), the plan (each environment's values pass the validations) and review (validations that match AWS's formats and guard what can fail, behaviour exposed as variables, defaults, and descriptions in layers).
 
@@ -120,7 +120,7 @@ A layer doesn't read another layer's state with `terraform_remote_state`, which 
 
 A module returns as outputs every ID, ARN and name its callers need. Callers never take one apart from an ARN, and neither does a module: when it needs a name or an account ID, it takes that as an input of its own.
 
-A module covers one concern, not one layer ([low coupling, high cohesion](./DESIGN.md#low-coupling-high-cohesion)). It doesn't create a destination that others write to as well, such as an account's log group, bucket or alert topic; the caller passes it in, as the Azure modules take a Log Analytics workspace. A log group that only the module's own function writes to belongs with that function. A setting that applies to a whole account or Region, such as Bedrock's model invocation logging, is optional in a module and takes what it needs as inputs, since only one layer may own it. Before adding a control that covers a whole account, such as a budget, check that no other layer already owns it.
+A module covers one concern, not one layer ([low coupling, high cohesion](./DESIGN.md#low-coupling-high-cohesion)). A module that writes to a destination others write to as well, such as an account's log group, bucket or alert topic, takes it as an input from the layer that owns it, as the Azure modules take a Log Analytics workspace. A log group that only the module's own function writes to belongs with that function. A setting that applies to a whole account or Region, such as Bedrock's model invocation logging, is optional in a module and takes what it needs as inputs, since only one layer may own it. Before adding a control that covers a whole account, such as a budget, check that no other layer already owns it.
 
 **Checked by:** review.
 
