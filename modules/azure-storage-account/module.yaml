@@ -1,7 +1,7 @@
 name: azure-storage-account
 sources:
   - https://github.com/Unique-AG/terraform-modules/tree/main/modules/azure-storage-account
-version: 8.1.0
+version: 9.1.0
 compatibility:
   unique.ai: ~> 2025.24
 changes:

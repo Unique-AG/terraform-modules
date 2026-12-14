@@ -374,8 +374,10 @@ resource "azurerm_application_gateway" "appgw" {
   # SSL POLICY - Security configuration
   # Defines SSL/TLS security policies for HTTPS traffic
   ssl_policy {
-    policy_name = var.ssl_policy.name
-    policy_type = var.ssl_policy.type
+    policy_name          = var.ssl_policy.type == "Predefined" ? var.ssl_policy.name : null
+    policy_type          = var.ssl_policy.type
+    min_protocol_version = var.ssl_policy.type == "Predefined" ? null : var.ssl_policy.min_protocol_version
+    cipher_suites        = var.ssl_policy.type == "Predefined" ? null : var.ssl_policy.cipher_suites
   }
 
   # GATEWAY IP CONFIGURATION - Network connectivity

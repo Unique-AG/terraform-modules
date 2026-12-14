@@ -102,6 +102,13 @@ module "aks" {
     location            = azurerm_log_analytics_workspace.aks_logs.location
     resource_group_name = azurerm_resource_group.aks_rg.name
   }
+  diagnostic_settings = {
+    aks-diagnostic-logs = {
+      log_analytics_workspace_id = azurerm_log_analytics_workspace.aks_logs.id
+      log_categories             = ["cluster-autoscaler", "karpenter-events"]
+      metrics                    = ["AllMetrics"]
+    }
+  }
   network_profile = {
     network_plugin          = "azure"
     outbound_ip_address_ids = [azurerm_public_ip.aks_ingress.id]

@@ -58,6 +58,13 @@ module "aks" {
     location            = azurerm_log_analytics_workspace.aks_law.location
     resource_group_name = azurerm_resource_group.aks_rg.name
   }
+  diagnostic_settings = {
+    aks-diagnostic-logs = {
+      log_analytics_workspace_id = azurerm_log_analytics_workspace.aks_law.id
+      log_categories             = ["cluster-autoscaler", "karpenter-events"]
+      metrics                    = ["AllMetrics"]
+    }
+  }
 
   cluster_name = "my-aks-cluster"
   node_rg_name = "my-resource-group-aks-nodes"

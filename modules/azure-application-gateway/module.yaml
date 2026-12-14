@@ -1,9 +1,9 @@
 name: azure-application-gateway
 sources:
   - https://github.com/Unique-AG/terraform-modules/tree/main/modules/azure-application-gateway
-version: 8.1.0
+version: 8.2.0
 compatibility:
   unique.ai: ~> 2026.14
 changes:
-  - kind: changed
-    description: "Allow /public/chat/openai-proxy bodies above the Azure WAF 2000 KB maximum and exclude OWASP CRS 944 (Java attack) on chat message fields plus rule 944110 on the User-Agent header. Request body enforcement stays enabled at 2000 KB for every other path (UN-26078)."
+  - kind: added
+    description: "`ssl_policy` accepts the type `CustomV2` and the optional attributes `min_protocol_version` and `cipher_suites`, so a gateway can enforce TLS 1.3 as the minimum protocol version. `min_protocol_version` accepts only `TLSv1_2` and `TLSv1_3`. The default policy does not change (UN-26903)."

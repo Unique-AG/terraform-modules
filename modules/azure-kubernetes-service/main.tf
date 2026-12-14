@@ -25,6 +25,8 @@ resource "azurerm_kubernetes_cluster" "cluster" {
   private_cluster_public_fqdn_enabled = var.private_cluster_public_fqdn_enabled
   sku_tier                            = var.sku_tier
   private_dns_zone_id                 = var.private_dns_zone_id
+  run_command_enabled                 = var.run_command_enabled
+  custom_ca_trust_certificates_base64 = var.custom_ca_trust_certificates_base64
   automatic_upgrade_channel           = var.automatic_upgrade_channel
   node_os_upgrade_channel             = var.node_os_upgrade_channel
 
@@ -43,6 +45,7 @@ resource "azurerm_kubernetes_cluster" "cluster" {
       network_plugin      = var.network_profile.network_plugin
       network_plugin_mode = var.network_profile.network_plugin_mode
       network_policy      = var.network_profile.network_policy
+      pod_cidr            = var.network_profile.pod_cidr
       service_cidr        = var.network_profile.service_cidr
       dns_service_ip      = var.network_profile.dns_service_ip
       outbound_type       = var.network_profile.outbound_type
@@ -172,6 +175,7 @@ resource "azurerm_kubernetes_cluster" "cluster" {
     zones                        = var.default_node_pool.zones
     tags                         = var.tags
     only_critical_addons_enabled = true
+    host_encryption_enabled      = var.host_encryption_enabled
     upgrade_settings {
       max_surge                     = var.max_surge
       drain_timeout_in_minutes      = var.drain_timeout_in_minutes
@@ -181,7 +185,17 @@ resource "azurerm_kubernetes_cluster" "cluster" {
   }
 
   identity {
-    type = "SystemAssigned"
+    type         = var.identity.type
+    identity_ids = var.identity.type == "UserAssigned" ? var.identity.identity_ids : null
+  }
+
+  dynamic "kubelet_identity" {
+    for_each = var.kubelet_identity != null ? [1] : []
+    content {
+      client_id                 = var.kubelet_identity.client_id
+      object_id                 = var.kubelet_identity.object_id
+      user_assigned_identity_id = var.kubelet_identity.user_assigned_identity_id
+    }
   }
 
   dynamic "oms_agent" {
@@ -231,6 +245,8 @@ resource "azurerm_kubernetes_cluster_node_pool" "node_pool" {
   for_each              = var.node_pool_settings
   kubernetes_cluster_id = azurerm_kubernetes_cluster.cluster.id
 
+  host_encryption_enabled = var.host_encryption_enabled
+
   auto_scaling_enabled        = each.value.auto_scaling_enabled
   max_count                   = each.value.max_count
   max_pods                    = try(each.value.max_pods, null)
@@ -260,6 +276,8 @@ resource "azurerm_kubernetes_cluster_node_pool" "node_pool" {
 resource "azurerm_kubernetes_cluster_node_pool" "spot_node_pool" {
   for_each              = var.spot_node_pool_settings
   kubernetes_cluster_id = azurerm_kubernetes_cluster.cluster.id
+
+  host_encryption_enabled = var.host_encryption_enabled
 
   auto_scaling_enabled        = each.value.auto_scaling_enabled
   eviction_policy             = each.value.eviction_policy
@@ -293,6 +311,8 @@ resource "azurerm_kubernetes_cluster_node_pool" "spot_node_pool" {
 resource "azurerm_kubernetes_cluster_node_pool" "kata_node_pool" {
   for_each              = var.kata_node_pool_settings
   kubernetes_cluster_id = azurerm_kubernetes_cluster.cluster.id
+
+  host_encryption_enabled = var.host_encryption_enabled
 
   auto_scaling_enabled        = each.value.auto_scaling_enabled
   max_count                   = each.value.max_count
