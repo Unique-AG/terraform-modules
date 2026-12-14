@@ -129,18 +129,6 @@ variable "containers" {
   default = {}
 
   validation {
-    condition = alltrue([
-      for container in values(var.containers) :
-      container.immutability == null ? true : (
-        floor(container.immutability.period_in_days) == container.immutability.period_in_days &&
-        container.immutability.period_in_days >= 1 &&
-        container.immutability.period_in_days <= 146000
-      )
-    ])
-    error_message = "immutability.period_in_days must be a whole number between 1 and 146000."
-  }
-
-  validation {
     condition = !var.is_nfs_mountable || alltrue([
       for container in values(var.containers) : container.immutability == null
     ])

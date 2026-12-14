@@ -59,12 +59,10 @@ Clients wishing to store Unique Audit Logs can refer to the [`audit_logs`](./exa
 
 ### Write-once containers
 
-Set `immutability` on a container to keep its blobs write-once for `period_in_days`, see the [`write_once`](./examples/write_once/main.tf) example.
+Set `immutability` on a container to keep its blobs write-once for `period_in_days` ([Azure docs](https://learn.microsoft.com/azure/storage/blobs/immutable-time-based-retention-policy-overview)), see the [`write_once`](./examples/write_once/main.tf) example.
 
-- Blobs can be created but not overwritten or deleted until the period ends.
-- Not supported with `is_nfs_mountable`. Set `point_in_time_restore_days = -1`, it cannot restore write-once blobs.
-- A container with a policy can only be deleted when it is empty.
-- An unlocked policy can still be removed by anyone with control-plane rights. Set `locked = true` once it is tested: a locked policy can only be extended, never removed.
+- Set `point_in_time_restore_days = -1`: point-in-time restore does not work with write-once blobs.
+- Lock (`locked = true`) only after the policy is tested. A locked policy cannot be removed. azurerm up to 5.16 also refuses to extend a locked period ([provider bug](https://github.com/hashicorp/terraform-provider-azurerm/blob/v5.16.0/internal/services/storage/resources/storage_container_immutability_policy/r_schema.go#L81-L84)), so plan the period before locking.
 
 ### Observability Artefacts
 
