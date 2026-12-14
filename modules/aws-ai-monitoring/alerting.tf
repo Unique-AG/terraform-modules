@@ -1,7 +1,10 @@
 # Errors and throttling must last thresholds.sustained_periods periods of 5 minutes, and a
-# canary failure two runs in a row. A Critical alarm also tells the topic when it's back to OK.
+# canary failure thresholds.canary_periods runs in a row. A Critical alarm also tells the
+# topic when it's back to OK.
 
 locals {
+  canary_runs = var.thresholds.canary_periods == 1 ? "last run" : "last ${var.thresholds.canary_periods} runs"
+
   quota_levels = {
     warning  = { severity = "Warning", percent = 80, critical = false }
     critical = { severity = "Critical", percent = 95, critical = true }
@@ -91,18 +94,19 @@ resource "aws_cloudwatch_metric_alarm" "canary_failing" {
   region = each.value.region
 
   alarm_name        = "${each.value.name_prefix}-canary-${each.value.name}-failing"
-  alarm_description = "Critical: the canary's last two calls to ${each.value.name} failed, or it stopped reporting"
+  alarm_description = "Critical: the canary's ${local.canary_runs} calling ${each.value.name} failed, or it stopped reporting"
   namespace         = var.canary.metric_namespace
   metric_name       = "Success"
   dimensions        = { Profile = each.value.name }
   statistic         = "Minimum"
   period            = local.five_minutes
 
-  evaluation_periods  = 2
+  evaluation_periods  = var.thresholds.canary_periods
   threshold           = 1
   comparison_operator = "LessThanThreshold"
-  # Missing results count as failures once CloudWatch's look-back holds fewer than two real
-  # ones, so a canary that stops reporting alarms a few periods later than one that fails.
+  # Missing results count as failures once CloudWatch's look-back holds fewer real ones than
+  # the alarm evaluates, so a canary that stops reporting alarms a few periods later than one
+  # that fails.
   treat_missing_data = "breaching"
   alarm_actions      = [each.value.alert_topic_arn]
   ok_actions         = [each.value.alert_topic_arn]
@@ -114,14 +118,14 @@ resource "aws_cloudwatch_metric_alarm" "canary_slow" {
   region = each.value.region
 
   alarm_name        = "${each.value.name_prefix}-canary-${each.value.name}-slow"
-  alarm_description = "Warning: the canary's last two calls to ${each.value.name} took longer than ${each.value.latency_target_ms} ms"
+  alarm_description = "Warning: the canary's ${local.canary_runs} calling ${each.value.name} took longer than ${each.value.latency_target_ms} ms"
   namespace         = var.canary.metric_namespace
   metric_name       = "Latency"
   dimensions        = { Profile = each.value.name }
   statistic         = "Maximum"
   period            = local.five_minutes
 
-  evaluation_periods  = 2
+  evaluation_periods  = var.thresholds.canary_periods
   threshold           = each.value.latency_target_ms
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
@@ -238,8 +242,8 @@ resource "aws_cloudwatch_metric_alarm" "quota" {
 
   alarm_name          = "${local.quotas[each.value.quota].name_prefix}-quota-${local.quotas[each.value.quota].name}-${each.value.percent}"
   alarm_description   = "${each.value.severity}: usage of quota ${local.quotas[each.value.quota].quota_code} (${local.quotas[each.value.quota].service_code}) reached ${each.value.percent}% of its value"
-  evaluation_periods  = 3
-  datapoints_to_alarm = 2
+  evaluation_periods  = var.thresholds.quota_periods
+  datapoints_to_alarm = var.thresholds.quota_datapoints_to_alarm
   threshold           = data.aws_servicequotas_service_quota.watched[each.value.quota].value * each.value.percent / 100
   comparison_operator = "GreaterThanOrEqualToThreshold"
   treat_missing_data  = "notBreaching"

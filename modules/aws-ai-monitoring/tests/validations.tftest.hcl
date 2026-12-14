@@ -319,6 +319,26 @@ run "thresholds_reject_a_fraction_of_a_period" {
   expect_failures = [var.thresholds]
 }
 
+run "thresholds_reject_more_quota_datapoints_than_periods" {
+  command = plan
+
+  variables {
+    thresholds = { quota_periods = 3, quota_datapoints_to_alarm = 4 }
+  }
+
+  expect_failures = [var.thresholds]
+}
+
+run "thresholds_reject_no_canary_periods" {
+  command = plan
+
+  variables {
+    thresholds = { canary_periods = 0 }
+  }
+
+  expect_failures = [var.thresholds]
+}
+
 run "role_path_rejects_no_trailing_slash" {
   command = plan
 

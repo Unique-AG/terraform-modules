@@ -218,6 +218,14 @@ run "canary_alarms_on_two_failures_or_two_slow_answers" {
   }
 
   assert {
+    condition = (
+      aws_cloudwatch_metric_alarm.canary_slow["us-east-1/titan-embed"].evaluation_periods == 2 &&
+      strcontains(aws_cloudwatch_metric_alarm.canary_failing["us-east-1/nova-pro"].alarm_description, "last 2 runs")
+    )
+    error_message = "Both canary alarms should look at the last two runs by default."
+  }
+
+  assert {
     condition     = aws_cloudwatch_metric_alarm.canary_failing["us-west-2/nova-pro"].region == "us-west-2" && aws_cloudwatch_metric_alarm.canary_failing["us-west-2/nova-pro"].alarm_actions == toset(["arn:aws:sns:us-west-2:123456789012:ac-demo-prod-usw2-ai-alerts"])
     error_message = "Each alarm should sit in its Region and go to that Region's topic."
   }
@@ -265,6 +273,14 @@ run "quotas_alarm_at_80_and_95_percent" {
 
   assert {
     condition = (
+      aws_cloudwatch_metric_alarm.quota["us-east-1/nova-pro-tokens/warning"].evaluation_periods == 3 &&
+      aws_cloudwatch_metric_alarm.quota["us-east-1/nova-pro-tokens/warning"].datapoints_to_alarm == 2
+    )
+    error_message = "A quota alarm should need usage at its level in 2 of the last 3 minutes by default."
+  }
+
+  assert {
+    condition = (
       [for query in aws_cloudwatch_metric_alarm.quota["us-east-1/nova-pro-tokens/warning"].metric_query : query.expression if query.id == "usage"][0] == "SUM([FILL(m0, 0)])" &&
       [for query in aws_cloudwatch_metric_alarm.quota["us-east-1/web-search-requests/warning"].metric_query : query.expression if query.id == "usage"][0] == "SUM([FILL(m0, 0), FILL(m1, 0)]) / 60"
     )
@@ -274,6 +290,31 @@ run "quotas_alarm_at_80_and_95_percent" {
   assert {
     condition     = length(aws_cloudwatch_metric_alarm.quota) == 4
     error_message = "Only the listed quotas should be watched."
+  }
+}
+
+run "alarm_periods_follow_thresholds" {
+  command = plan
+
+  variables {
+    thresholds = { canary_periods = 1, quota_periods = 5, quota_datapoints_to_alarm = 4 }
+  }
+
+  assert {
+    condition = (
+      aws_cloudwatch_metric_alarm.canary_failing["us-east-1/nova-pro"].evaluation_periods == 1 &&
+      aws_cloudwatch_metric_alarm.canary_slow["us-east-1/nova-pro"].evaluation_periods == 1 &&
+      strcontains(aws_cloudwatch_metric_alarm.canary_failing["us-east-1/nova-pro"].alarm_description, "last run calling")
+    )
+    error_message = "The canary alarms should look at thresholds.canary_periods runs and name them."
+  }
+
+  assert {
+    condition = (
+      aws_cloudwatch_metric_alarm.quota["us-east-1/nova-pro-tokens/critical"].evaluation_periods == 5 &&
+      aws_cloudwatch_metric_alarm.quota["us-east-1/nova-pro-tokens/critical"].datapoints_to_alarm == 4
+    )
+    error_message = "The quota alarms should follow thresholds.quota_periods and quota_datapoints_to_alarm."
   }
 }
 

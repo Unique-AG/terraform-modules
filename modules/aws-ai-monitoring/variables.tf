@@ -142,13 +142,17 @@ variable "canary" {
 variable "thresholds" {
   description = <<-EOT
     Alarm thresholds, besides each profile's latency target and the quotas' fixed 80% and 95%: the Bedrock server-error
-    rate in percent (Critical); how many 5-minute periods an error or throttling must last to count as sustained; the
-    AgentCore server errors or throttles per 5 minutes that count (Critical); and the requests per 5 minutes a gateway may
-    reject, at its authorizer or as invalid, before it warns.
+    rate in percent (Critical); how many 5-minute periods an error or throttling must last to count as sustained; how
+    many canary runs in a row must fail or answer slowly; how many 1-minute periods a quota alarm looks at, and in how
+    many of them usage must reach the level; the AgentCore server errors or throttles per 5 minutes that count
+    (Critical); and the requests per 5 minutes a gateway may reject, at its authorizer or as invalid, before it warns.
   EOT
   type = object({
     bedrock_server_error_percent = optional(number, 5)
     sustained_periods            = optional(number, 3)
+    canary_periods               = optional(number, 2)
+    quota_periods                = optional(number, 3)
+    quota_datapoints_to_alarm    = optional(number, 2)
     agentcore_errors             = optional(number, 1)
     gateway_rejections           = optional(number, 50)
   })
@@ -158,10 +162,12 @@ variable "thresholds" {
   validation {
     condition = (
       var.thresholds.bedrock_server_error_percent > 0 && var.thresholds.bedrock_server_error_percent <= 100 &&
-      var.thresholds.sustained_periods >= 1 && var.thresholds.sustained_periods <= 12 && floor(var.thresholds.sustained_periods) == var.thresholds.sustained_periods &&
+      alltrue([for periods in [var.thresholds.sustained_periods, var.thresholds.canary_periods, var.thresholds.quota_periods] : periods >= 1 && periods <= 12 && floor(periods) == periods]) &&
+      var.thresholds.quota_datapoints_to_alarm >= 1 && var.thresholds.quota_datapoints_to_alarm <= var.thresholds.quota_periods &&
+      floor(var.thresholds.quota_datapoints_to_alarm) == var.thresholds.quota_datapoints_to_alarm &&
       var.thresholds.agentcore_errors >= 1 && var.thresholds.gateway_rejections >= 1
     )
-    error_message = "thresholds: the error percent must be above 0 and at most 100, sustained_periods a whole number from 1 to 12, and the counts at least 1."
+    error_message = "thresholds: the error percent must be above 0 and at most 100; sustained_periods, canary_periods and quota_periods whole numbers from 1 to 12; quota_datapoints_to_alarm a whole number from 1 to quota_periods; and the counts at least 1."
   }
 }
 
