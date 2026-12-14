@@ -1,4 +1,12 @@
 locals {
+  # User-assigned identities per account: the ones from `identity` plus the one that reads the customer-managed key.
+  user_assigned_identity_ids = {
+    for k, v in var.cognitive_accounts : k => distinct(concat(
+      coalesce(try(v.identity.identity_ids, null), []),
+      v.customer_managed_key != null ? [v.customer_managed_key.user_assigned_identity.resource_id] : []
+    ))
+  }
+
   accounts_with_cmk = {
     for k, v in var.cognitive_accounts : k => v
     if v.customer_managed_key != null
@@ -54,10 +62,13 @@ resource "azurerm_cognitive_account" "aca" {
   tags                               = merge(var.tags, each.value.extra_tags)
 
   dynamic "identity" {
-    for_each = each.value.customer_managed_key != null ? [1] : []
+    for_each = each.value.identity != null || each.value.customer_managed_key != null ? [1] : []
     content {
-      type         = "UserAssigned"
-      identity_ids = [each.value.customer_managed_key.user_assigned_identity.resource_id]
+      type = join(", ", compact([
+        strcontains(try(each.value.identity.type, ""), "SystemAssigned") ? "SystemAssigned" : "",
+        length(local.user_assigned_identity_ids[each.key]) > 0 ? "UserAssigned" : "",
+      ]))
+      identity_ids = length(local.user_assigned_identity_ids[each.key]) > 0 ? local.user_assigned_identity_ids[each.key] : null
     }
   }
 
