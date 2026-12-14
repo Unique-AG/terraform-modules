@@ -76,8 +76,9 @@ variable "targets" {
 
 variable "rate_limits" {
   description = <<-EOT
-    The gateway's own limits, below the AWS quotas: requests per minute and connections per second for each target (every
-    target must be listed), and for each user, by the token's sub claim.
+    The gateway's own limits, below the AWS quotas: requests per minute, and connections, which count the requests started
+    each second plus those still in flight, for each target (every target must be listed), and for each user, by the token's
+    sub claim.
   EOT
   type = object({
     per_target = map(object({
