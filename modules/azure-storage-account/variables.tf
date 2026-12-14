@@ -123,7 +123,6 @@ variable "containers" {
     access_type = optional(string, "private")
     immutability = optional(object({
       period_in_days = number
-      locked         = optional(bool, false)
     }))
   }))
   default = {}

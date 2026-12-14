@@ -128,7 +128,6 @@ resource "azurerm_storage_container_immutability_policy" "container" {
     if container.immutability != null
   }
   immutability_period_in_days           = each.value.period_in_days
-  locked                                = each.value.locked
   storage_container_resource_manager_id = azurerm_storage_container.container[each.key].id
 }
 

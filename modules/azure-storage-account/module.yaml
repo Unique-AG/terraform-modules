@@ -6,4 +6,4 @@ compatibility:
   unique.ai: ~> 2025.24
 changes:
   - kind: added
-    description: "Optional `immutability` per container: a time-based retention policy (write once, no change or delete for `period_in_days`), unlocked by default."
+    description: "Optional `immutability` per container: a time-based retention policy (write once, no change or delete for `period_in_days`)."

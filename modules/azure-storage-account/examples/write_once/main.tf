@@ -17,7 +17,7 @@ module "sa" {
   containers = {
     "activity-records" = {
       immutability = {
-        period_in_days = 3650
+        period_in_days = 1825
       }
     }
   }
