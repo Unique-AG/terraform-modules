@@ -1,18 +1,22 @@
 variable "regions" {
   description = <<-EOT
-    What to watch in each source Region, keyed by Region.
-    - name_prefix starts the names of the Region's canary, schedules and alarms.
+    What to watch in each source Region, keyed by Region. Every short name, and name_prefix, is lowercase letters and
+    digits in groups joined by single hyphens.
+    - name_prefix, at most 50 characters, starts the names of the Region's canary, schedules and alarms.
     - alert_topic_arn and logs_key_arn are the foundation's topic and logs key in that Region.
-    - profiles are the ai layer's application inference profiles, keyed by a short name. Each gets a canary every 5
-      minutes and Bedrock alarms. metric_model_id is the ModelId under which Amazon Bedrock publishes the profile's
-      metrics (default: the profile's ID, the last part of its ARN). request_body, if set, is the InvokeModel body the canary sends, for a model
-      without Converse such as an embedding model; otherwise the canary sends a fixed prompt through Converse.
-      latency_target_ms is the latency above which the canary and the Bedrock latency alarm warn.
+    - profiles are the ai layer's application inference profiles, keyed by a short name that keeps
+      name_prefix-canary-name within 64 characters. Each gets a canary every 5 minutes and Bedrock alarms.
+      metric_model_id is the ModelId under which Amazon Bedrock publishes the profile's metrics (default: the profile's
+      ID, the last part of its ARN). request_body, if set, is the InvokeModel body, as JSON, the canary sends, for a
+      model without Converse such as an embedding model; otherwise the canary sends a fixed prompt through Converse.
+      latency_target_ms, a whole number of at least 1, is the latency above which the canary and the Bedrock latency
+      alarm warn.
     - quotas are watched at 80% (Warning) and 95% (Critical) of their current value: the service and quota code, the
       unit the quota counts per (minute or second), and the metrics whose sum per minute is its usage: one to ten, as
       an alarm sums at most ten.
     - gateways are the MCP gateways' ARNs, keyed by a short name.
-    - web_search turns on the alarms on Web Search calls, with the latency above which they warn.
+    - web_search turns on the alarms on Web Search calls, with the latency, a whole number of at least 1, above which
+      they warn.
   EOT
   type = map(object({
     name_prefix     = string
@@ -41,7 +45,7 @@ variable "regions" {
   }))
 
   validation {
-    condition     = length(var.regions) > 0 && alltrue([for region in keys(var.regions) : can(regex("^[a-z]{2}(-[a-z]+)+-[0-9]$", region))])
+    condition     = length(var.regions) > 0 && alltrue([for region in keys(var.regions) : can(regex("^[a-z]{2,4}(-[a-z]+)+-[0-9]+$", region))])
     error_message = "regions must name at least one Region, keyed by its code, such as us-east-1."
   }
 
@@ -64,7 +68,7 @@ variable "regions" {
       for region, config in var.regions : [
         for name, profile in config.profiles :
         can(regex("^[a-z0-9]+(-[a-z0-9]+)*$", name)) && length("${config.name_prefix}-canary-${name}") <= 64 &&
-        can(regex("^arn:aws[a-z-]*:bedrock:${region}:[0-9]{12}:application-inference-profile/[a-z0-9]+$", profile.arn))
+        can(regex("^arn:aws[a-z-]*:bedrock:${region}:[0-9]{12}:application-inference-profile/[a-zA-Z0-9:.-]+$", profile.arn))
       ]
     ]))
     error_message = "Each profile needs a short lowercase name that keeps name_prefix-canary-name within 64 characters, and the ARN of an application inference profile in its Region."
@@ -85,8 +89,8 @@ variable "regions" {
     condition = alltrue(flatten([
       for config in values(var.regions) : [
         for name, quota in config.quotas :
-        can(regex("^[a-z0-9]+(-[a-z0-9]+)*$", name)) && can(regex("^[a-z0-9-]{1,63}$", quota.service_code)) &&
-        can(regex("^L-[0-9A-F]{8}$", quota.quota_code)) && contains(["minute", "second"], quota.per) && length(quota.usage) > 0 &&
+        can(regex("^[a-z0-9]+(-[a-z0-9]+)*$", name)) && can(regex("^[a-zA-Z][a-zA-Z0-9-]{1,62}$", quota.service_code)) &&
+        can(regex("^[a-zA-Z][a-zA-Z0-9-]{1,127}$", quota.quota_code)) && contains(["minute", "second"], quota.per) && length(quota.usage) > 0 &&
         length(quota.usage) <= 10
       ]
     ]))
@@ -146,6 +150,8 @@ variable "thresholds" {
     many canary runs in a row must fail or answer slowly; how many 1-minute periods a quota alarm looks at, and in how
     many of them usage must reach the level; the AgentCore server errors or throttles per 5 minutes that count
     (Critical); and the requests per 5 minutes a gateway may reject, at its authorizer or as invalid, before it warns.
+    Each number of periods is a whole number from 1 to 12, quota_datapoints_to_alarm is at most quota_periods, and the
+    two AgentCore counts are at least 1.
   EOT
   type = object({
     bedrock_server_error_percent = optional(number, 5)

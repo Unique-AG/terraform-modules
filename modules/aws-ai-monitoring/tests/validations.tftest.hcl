@@ -179,7 +179,7 @@ run "quota_rejects_a_bad_code" {
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
         profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
-        quotas          = { q = { service_code = "bedrock", quota_code = "L-1234", usage = [{ namespace = "AWS/Bedrock", metric_name = "EstimatedTPMQuotaUsage", dimensions = { ModelId = "m" } }] } }
+        quotas          = { q = { service_code = "bedrock", quota_code = "L_1234ABCD", usage = [{ namespace = "AWS/Bedrock", metric_name = "EstimatedTPMQuotaUsage", dimensions = { ModelId = "m" } }] } }
       }
     }
   }
@@ -441,4 +441,45 @@ run "canary_rejects_a_namespace_starting_with_a_colon" {
   }
 
   expect_failures = [var.canary]
+}
+
+run "regions_accept_the_european_sovereign_cloud" {
+  command = plan
+
+  variables {
+    regions = {
+      eusc-de-east-1 = {
+        name_prefix     = "ac-demo-prod-dee1-ai"
+        alert_topic_arn = "arn:aws-eusc:sns:eusc-de-east-1:123456789012:ac-demo-prod-dee1-ai-alerts"
+        logs_key_arn    = "arn:aws-eusc:kms:eusc-de-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        profiles = {
+          nova-pro = {
+            arn               = "arn:aws-eusc:bedrock:eusc-de-east-1:123456789012:application-inference-profile/abcd1234efgh"
+            latency_target_ms = 5000
+          }
+        }
+      }
+    }
+  }
+}
+
+run "quota_accepts_a_service_code_with_capitals" {
+  command = plan
+
+  variables {
+    regions = {
+      us-east-1 = {
+        name_prefix     = "ac-demo-prod-use1-ai"
+        alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
+        logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        quotas = {
+          services = {
+            service_code = "AWSCloudMap"
+            quota_code   = "L-0000000A"
+            usage        = [{ namespace = "AWS/Usage", metric_name = "ResourceCount", dimensions = { Service = "CloudMap" } }]
+          }
+        }
+      }
+    }
+  }
 }
