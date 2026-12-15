@@ -249,3 +249,37 @@ run "search_rejects_the_gateway_service_account" {
 
   expect_failures = [var.search]
 }
+
+run "boundary_accepts_an_aws_managed_policy" {
+  command = plan
+
+  variables {
+    permissions_boundary_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
+  }
+}
+
+run "role_path_accepts_printable_ascii" {
+  command = plan
+
+  variables {
+    role_path = "/ai~team+ops/eu/"
+  }
+}
+
+run "issuer_accepts_any_path_character" {
+  command = plan
+
+  variables {
+    oidc_issuer_url = "https://ID.example.com/realms/team+ops:eu/a%20b/"
+  }
+}
+
+run "issuer_rejects_more_than_255_characters" {
+  command = plan
+
+  variables {
+    oidc_issuer_url = "https://id.example.com/${join("", [for index in range(233) : "a"])}"
+  }
+
+  expect_failures = [var.oidc_issuer_url]
+}
