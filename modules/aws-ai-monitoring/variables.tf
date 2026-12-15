@@ -129,8 +129,8 @@ variable "canary" {
   }
 
   validation {
-    condition     = can(regex("^[A-Za-z0-9._/#: -]{1,255}$", var.canary.metric_namespace)) && !startswith(var.canary.metric_namespace, "AWS/")
-    error_message = "canary.metric_namespace must be a custom CloudWatch namespace, not one starting with AWS/."
+    condition     = can(regex("^[A-Za-z0-9._/# -][A-Za-z0-9._/#: -]{0,254}$", var.canary.metric_namespace)) && can(regex("[^ ]", var.canary.metric_namespace)) && !startswith(var.canary.metric_namespace, "AWS/")
+    error_message = "canary.metric_namespace must be a custom CloudWatch namespace: not only spaces, not starting with a colon or AWS/."
   }
 
   validation {

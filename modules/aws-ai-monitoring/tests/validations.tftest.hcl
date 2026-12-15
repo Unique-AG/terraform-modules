@@ -422,3 +422,23 @@ run "canary_accepts_a_namespace_with_a_space" {
     canary = { role_name = "iam-ac-demo-prod-use1-ai-canary", metric_namespace = "AI Services/Canary" }
   }
 }
+
+run "canary_rejects_a_namespace_of_spaces" {
+  command = plan
+
+  variables {
+    canary = { role_name = "iam-ac-demo-prod-use1-ai-canary", metric_namespace = "   " }
+  }
+
+  expect_failures = [var.canary]
+}
+
+run "canary_rejects_a_namespace_starting_with_a_colon" {
+  command = plan
+
+  variables {
+    canary = { role_name = "iam-ac-demo-prod-use1-ai-canary", metric_namespace = ":Canary" }
+  }
+
+  expect_failures = [var.canary]
+}
