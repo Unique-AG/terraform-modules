@@ -59,7 +59,9 @@ Clients wishing to store Unique Audit Logs can refer to the [`audit_logs`](./exa
 
 ### Write-once containers
 
-Set `immutability` on a container to keep its blobs write-once for `period_in_days` ([Azure docs](https://learn.microsoft.com/azure/storage/blobs/immutable-time-based-retention-policy-overview)), see the [`write_once`](./examples/write_once/main.tf) example. Set `point_in_time_restore_days = -1`: point-in-time restore does not work with write-once blobs.
+Set `immutability` on a container to keep its blobs write-once for `period_in_days` ([Azure docs](https://learn.microsoft.com/azure/storage/blobs/immutable-time-based-retention-policy-overview)), see the [`write_once`](./examples/write_once/main.tf) example. Not supported when `is_nfs_mountable` is `true`.
+
+Point-in-time restore still works on the account, but it does not change blobs that a policy protects, so a restore may not match the chosen point in time for them ([Azure docs](https://learn.microsoft.com/azure/storage/blobs/point-in-time-restore-overview)). The example turns restore off with `point_in_time_restore_days = -1` because its account holds only write-once data; that is optional.
 
 ### Observability Artefacts
 
@@ -192,7 +194,7 @@ No modules.
 ## Limitations
 
 - This module as of now is not supporting [`azurerm_key_vault_managed_hardware_security_module` (HSM-backend Key Vaults)](https://registry.terraform.io/providers/hashicorp/azurerm/3.117.0/docs/resources/key_vault_managed_hardware_security_module).
-- Future versions will ship with built-in [`azurerm_storage_container_immutability_policy`](https://registry.terraform.io/providers/hashicorp/azurerm/3.117.0/docs/resources/storage_container_immutability_policy).
+- Write-once containers use container-level time-based policies only. Version-level immutability and legal holds are not supported.
 
 ## Archive Tier Support
 
