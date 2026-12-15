@@ -1,5 +1,5 @@
 output "canary_role_arn" {
-  description = "ARN of the canary's role, the account's second named invoker of models, never stopped by a spend limit"
+  description = "ARN of the canary's role, the account's second named invoker of models, to exempt from any hard spend limit"
   value       = aws_iam_role.canary.arn
 }
 

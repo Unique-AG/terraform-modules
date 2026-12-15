@@ -19,7 +19,7 @@ Every alarm goes to its Region's alert topic, and its description starts with it
 ## Using it in a layer
 
 - Pass each Region's alert topic and logs key from the foundation layer, the profile ARNs from the `ai` layer's `inference_profile_arns`, and the gateway ARNs from the gateways layer. Take every name from the naming module.
-- Never name the canary's role among the budget's stop roles, so the canary keeps testing while a hard spend limit holds.
+- If the account has a hard spend limit, exempt the canary's role (`canary_role_arn`) from it, so the canary keeps testing while the limit holds.
 - List as quotas the Amazon Bedrock token and request quotas of each profile's model and the AgentCore quotas, each with the metrics whose sum per minute is its usage, such as `EstimatedTPMQuotaUsage` for a tokens-per-minute quota or `Invocations` for a requests-per-minute one. `EstimatedTPMQuotaUsage` counts completed requests, not the reservation for `max_tokens` that throttling counts, so usage can read below what throttles; the throttle alarm covers that. A quota raised later moves its thresholds at the next apply.
 - The account's apply role must be allowed to write the canary's role, to pass it to Lambda, and to set the permissions boundary if the account requires one. That boundary must allow the canary's `bedrock:InvokeModel`, `cloudwatch:PutMetricData`, `logs:CreateLogStream` and `logs:PutLogEvents`.
 - The canary's package is built at plan under the root module's `.terraform/build`, so plan and apply in the same working directory.
@@ -106,6 +106,6 @@ No modules.
 |------|-------------|
 | <a name="output_alarm_arns"></a> [alarm\_arns](#output\_alarm\_arns) | ARN of every alarm, by Region |
 | <a name="output_canary_function_arns"></a> [canary\_function\_arns](#output\_canary\_function\_arns) | ARN of the canary function in each Region that has profiles |
-| <a name="output_canary_role_arn"></a> [canary\_role\_arn](#output\_canary\_role\_arn) | ARN of the canary's role, the account's second named invoker of models, never stopped by a spend limit |
+| <a name="output_canary_role_arn"></a> [canary\_role\_arn](#output\_canary\_role\_arn) | ARN of the canary's role, the account's second named invoker of models, to exempt from any hard spend limit |
 | <a name="output_dashboard_arn"></a> [dashboard\_arn](#output\_dashboard\_arn) | ARN of the account's dashboard |
 <!-- END_TF_DOCS -->
