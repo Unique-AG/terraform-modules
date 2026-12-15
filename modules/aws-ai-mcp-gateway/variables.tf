@@ -30,7 +30,7 @@ variable "authorizer" {
   })
 
   validation {
-    condition     = can(regex("^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~-]+)*/?$", var.authorizer.issuer_url))
+    condition     = can(regex("^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/([A-Za-z0-9._~!$&'()*+,;=:@-]|%[0-9A-Fa-f]{2})+)*/?$", var.authorizer.issuer_url))
     error_message = "authorizer.issuer_url must be an https URL without a query or fragment, as the module adds the discovery path to it."
   }
 

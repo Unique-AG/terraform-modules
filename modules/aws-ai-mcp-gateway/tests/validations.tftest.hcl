@@ -276,3 +276,27 @@ run "issuer_accepts_a_port" {
     }
   }
 }
+
+run "issuer_accepts_any_path_character" {
+  command = plan
+
+  variables {
+    authorizer = {
+      issuer_url      = "https://id.example.com/realms/team+ops/a%20b/"
+      allowed_clients = ["000000000000000001"]
+    }
+  }
+}
+
+run "issuer_rejects_a_query" {
+  command = plan
+
+  variables {
+    authorizer = {
+      issuer_url      = "https://id.example.com/oauth?tenant=1"
+      allowed_clients = ["000000000000000001"]
+    }
+  }
+
+  expect_failures = [var.authorizer]
+}
