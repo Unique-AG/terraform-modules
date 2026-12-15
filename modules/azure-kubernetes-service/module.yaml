@@ -1,15 +1,9 @@
 name: azure-kubernetes-service
 sources:
   - https://github.com/Unique-AG/terraform-modules/tree/main/modules/azure-kubernetes-service
-version: 9.3.0
+version: 10.0.0
 compatibility:
   unique.ai: ~> 2025.20
 changes:
-  - kind: added
-    description: "Optional user-assigned control-plane identity (`identity`) and bring-your-own kubelet identity (`kubelet_identity`)."
-  - kind: added
-    description: "Optional `network_profile.pod_cidr` for Azure CNI Overlay."
-  - kind: added
-    description: "Optional `run_command_enabled` and `host_encryption_enabled`."
-  - kind: added
-    description: "Optional `custom_ca_trust_certificates_base64` (AKS Custom CA Trust)."
+  - kind: changed
+    description: "Breaking: control_plane_logs is replaced by diagnostic_settings, a map of diagnostic settings with their own destinations (Log Analytics, storage account, Event Hub), log categories, category groups and metrics. Nothing is sent by default; see Upgrading."
