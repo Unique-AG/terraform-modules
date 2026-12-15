@@ -101,10 +101,11 @@ run "alerts_key_serves_cloudwatch_and_the_topic" {
   assert {
     condition = alltrue([
       for s in jsondecode(aws_kms_key.alerts.policy).Statement :
-      s.Condition.StringEquals["aws:SourceAccount"] == "123456789012"
+      s.Condition.StringEquals["aws:SourceAccount"] == "123456789012" &&
+      s.Condition.ArnLike["aws:SourceArn"] == "arn:aws:cloudwatch:us-east-1:123456789012:alarm:*"
       if s.Sid == "CloudwatchPublishesAlerts"
     ])
-    error_message = "CloudWatch should use the key only for this account."
+    error_message = "CloudWatch should use the key only for alarms in this account and Region."
   }
 
   assert {

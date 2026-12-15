@@ -9,3 +9,5 @@ changes:
     description: "The invocation log group, under the logs key, and the role Amazon Bedrock writes invocation logs with, moved here from aws-ai-inference, which now takes both as inputs. names gains invocation_log_group and invocation_logging_role, and permissions_boundary_arn is a new required input."
   - kind: removed
     description: "alert_publishers: only CloudWatch alarms publish to the alert topic. The account's budget, and any hard spend limit, are in the landing zone's management account."
+  - kind: security
+    description: "The alerts key's policy lets CloudWatch use the key only for alarms in this account and Region, as the topic's policy already does."

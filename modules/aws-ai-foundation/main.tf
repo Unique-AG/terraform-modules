@@ -16,6 +16,7 @@ locals {
 
   # Built, not read from the topic, because the key it depends on names it.
   alerts_topic_arn = "arn:${local.partition}:sns:${local.region}:${local.account_id}:${var.names.alerts_topic}"
+  alarm_arns       = "arn:${local.partition}:cloudwatch:${local.region}:${local.account_id}:alarm:*"
 
   administration = {
     Sid       = "EnableIAMPolicies"
@@ -56,6 +57,7 @@ locals {
     Resource  = "*"
     Condition = {
       StringEquals = { "aws:SourceAccount" = local.account_id }
+      ArnLike      = { "aws:SourceArn" = local.alarm_arns }
     }
   }
 
@@ -166,7 +168,7 @@ resource "aws_sns_topic_policy" "alerts" {
         Resource  = aws_sns_topic.alerts.arn
         Condition = {
           StringEquals = { "aws:SourceAccount" = local.account_id }
-          ArnLike      = { "aws:SourceArn" = "arn:${local.partition}:cloudwatch:${local.region}:${local.account_id}:alarm:*" }
+          ArnLike      = { "aws:SourceArn" = local.alarm_arns }
         }
       },
       {

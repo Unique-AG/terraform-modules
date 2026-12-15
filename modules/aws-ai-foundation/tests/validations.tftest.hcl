@@ -200,3 +200,19 @@ run "boundary_rejects_a_role_arn" {
 
   expect_failures = [var.permissions_boundary_arn]
 }
+
+run "boundary_accepts_an_aws_managed_policy" {
+  command = plan
+
+  variables {
+    permissions_boundary_arn = "arn:aws:iam::aws:policy/PowerUserAccess"
+  }
+}
+
+run "role_path_accepts_printable_ascii" {
+  command = plan
+
+  variables {
+    role_path = "/ai~team+ops/eu/"
+  }
+}
