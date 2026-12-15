@@ -1,6 +1,5 @@
-# Errors and throttling must last thresholds.sustained_periods periods of 5 minutes, and a
-# canary failure thresholds.canary_periods runs in a row. A Critical alarm also tells the
-# topic when it's back to OK.
+# thresholds sets how long a condition must last before it alarms. A Critical alarm also tells
+# the topic when it's back to OK.
 
 locals {
   canary_runs = var.thresholds.canary_periods == 1 ? "last run" : "last ${var.thresholds.canary_periods} runs"
@@ -104,9 +103,8 @@ resource "aws_cloudwatch_metric_alarm" "canary_failing" {
   evaluation_periods  = var.thresholds.canary_periods
   threshold           = 1
   comparison_operator = "LessThanThreshold"
-  # Missing results count as failures once CloudWatch's look-back holds fewer real ones than
-  # the alarm evaluates, so a canary that stops reporting alarms a few periods later than one
-  # that fails.
+  # CloudWatch first looks back for older results, so a canary that stops reporting alarms a few
+  # periods later than one that fails.
   treat_missing_data = "breaching"
   alarm_actions      = [each.value.alert_topic_arn]
   ok_actions         = [each.value.alert_topic_arn]
