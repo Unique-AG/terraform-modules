@@ -59,7 +59,7 @@ resource "aws_iam_role_policy" "invocation_logging" {
         # through CloudWatch Logs only.
         Sid      = "UseTheLogsKeyThroughCloudWatchLogs"
         Effect   = "Allow"
-        Action   = ["kms:Encrypt", "kms:ReEncrypt*", "kms:Decrypt", "kms:GenerateDataKey*", "kms:DescribeKey"]
+        Action   = local.log_encryption_actions
         Resource = aws_kms_key.logs.arn
         Condition = {
           StringEquals = { "kms:ViaService" = "logs.${local.region}.amazonaws.com" }

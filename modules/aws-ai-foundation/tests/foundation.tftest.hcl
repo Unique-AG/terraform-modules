@@ -210,4 +210,9 @@ run "logging_role_trusts_bedrock_in_this_account_and_region_and_writes_only_the_
     )
     error_message = "The role should use only the logs key, and only through CloudWatch Logs in this Region."
   }
+
+  assert {
+    condition     = alltrue([for action in jsondecode(aws_iam_role_policy.invocation_logging.policy).Statement[1].Action : !strcontains(action, "*")])
+    error_message = "The role's use of the logs key should name each action."
+  }
 }

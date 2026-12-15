@@ -18,6 +18,17 @@ locals {
   alerts_topic_arn = "arn:${local.partition}:sns:${local.region}:${local.account_id}:${var.names.alerts_topic}"
   alarm_arns       = "arn:${local.partition}:cloudwatch:${local.region}:${local.account_id}:alarm:*"
 
+  # What encrypting a log group takes, for CloudWatch Logs and for a role that writes to one.
+  log_encryption_actions = [
+    "kms:Encrypt",
+    "kms:Decrypt",
+    "kms:ReEncryptFrom",
+    "kms:ReEncryptTo",
+    "kms:GenerateDataKey",
+    "kms:GenerateDataKeyWithoutPlaintext",
+    "kms:DescribeKey",
+  ]
+
   administration = {
     Sid       = "EnableIAMPolicies"
     Effect    = "Allow"
@@ -32,16 +43,8 @@ locals {
     Sid       = "CloudWatchLogsEncryptsLogGroups"
     Effect    = "Allow"
     Principal = { Service = "logs.${local.region}.amazonaws.com" }
-    Action = [
-      "kms:Encrypt",
-      "kms:Decrypt",
-      "kms:ReEncryptFrom",
-      "kms:ReEncryptTo",
-      "kms:GenerateDataKey",
-      "kms:GenerateDataKeyWithoutPlaintext",
-      "kms:DescribeKey",
-    ]
-    Resource = "*"
+    Action    = local.log_encryption_actions
+    Resource  = "*"
     Condition = {
       ArnLike = { "kms:EncryptionContext:aws:logs:arn" = "arn:${local.partition}:logs:${local.region}:${local.account_id}:log-group:*" }
     }
