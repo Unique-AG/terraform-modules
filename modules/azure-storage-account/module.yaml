@@ -1,9 +1,9 @@
 name: azure-storage-account
 sources:
   - https://github.com/Unique-AG/terraform-modules/tree/main/modules/azure-storage-account
-version: 8.0.2
+version: 9.0.0
 compatibility:
   unique.ai: ~> 2025.24
 changes:
-  - kind: fixed
-    description: "Ignore changes to the backup vault `soft_delete`, Azure migrates vaults to the irreversible `AlwaysOn` and Terraform would replace them."
+  - kind: changed
+    description: "`self_cmk.key_size` defaults to `4096` and `self_cmk.key_opts` to `[\"unwrapKey\", \"wrapKey\"]`. Existing 2048 keys rotate on apply without downtime, see Upgrading."

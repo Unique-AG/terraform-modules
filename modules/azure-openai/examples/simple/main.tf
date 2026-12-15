@@ -23,6 +23,7 @@ module "openai" {
       name                  = "cognitive-account-switzerlandnorth"
       location              = "switzerlandnorth"
       custom_subdomain_name = random_pet.example_custom_subdomain_name.id
+      identity              = { type = "SystemAssigned" }
       cognitive_deployments = [
         {
           name            = "text-embedding-ada-002-2"
