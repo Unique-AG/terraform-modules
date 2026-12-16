@@ -9,8 +9,9 @@ variable "regions" {
       metric_model_id is the ModelId under which Amazon Bedrock publishes the profile's metrics (default: the profile's
       ID, the last part of its ARN). request_body, if set, is the InvokeModel body, as JSON, the canary sends, for a
       model without Converse such as an embedding model; otherwise the canary sends a fixed prompt through Converse.
-      latency_target_ms, a whole number of at least 1, is the latency above which the canary and the Bedrock latency
-      alarm warn.
+      latency_target_ms, a whole number of at least 1, is the latency above which the canary's alarm warns. The canary
+      asks for a short answer, so bedrock_latency_target_ms can set a higher one for the Bedrock latency alarm, which
+      covers every call to the profile (default: latency_target_ms).
     - quotas are watched at 80% (Warning) and 95% (Critical) of their current value: the service and quota code, the
       unit the quota counts per (minute or second), and the metrics whose sum per minute is its usage: one to ten, as
       an alarm sums at most ten.
@@ -25,10 +26,11 @@ variable "regions" {
     alert_topic_arn = string
     logs_key_arn    = string
     profiles = optional(map(object({
-      arn               = string
-      metric_model_id   = optional(string)
-      request_body      = optional(string)
-      latency_target_ms = number
+      arn                       = string
+      metric_model_id           = optional(string)
+      request_body              = optional(string)
+      latency_target_ms         = number
+      bedrock_latency_target_ms = optional(number)
     })), {})
     quotas = optional(map(object({
       service_code = string
@@ -50,6 +52,7 @@ variable "regions" {
       kms_key_arn = string
     }))
   }))
+  nullable = false
 
   validation {
     condition     = length(var.regions) > 0 && alltrue([for region in keys(var.regions) : can(regex("^[a-z]{2,4}(-[a-z]+)+-[0-9]+$", region))])
@@ -86,10 +89,13 @@ variable "regions" {
       for config in values(var.regions) : [
         for profile in values(config.profiles) :
         (profile.request_body == null || can(jsondecode(profile.request_body))) &&
-        profile.latency_target_ms >= 1 && floor(profile.latency_target_ms) == profile.latency_target_ms
+        alltrue([
+          for target in [profile.latency_target_ms, coalesce(profile.bedrock_latency_target_ms, profile.latency_target_ms)] :
+          target >= 1 && floor(target) == target
+        ])
       ]
     ]))
-    error_message = "Each profile's request_body must be JSON if set, and its latency_target_ms a whole number of at least 1."
+    error_message = "Each profile's request_body must be JSON if set, and its latency_target_ms and bedrock_latency_target_ms whole numbers of at least 1."
   }
 
   validation {
@@ -149,6 +155,7 @@ variable "canary" {
     metric_namespace  = optional(string, "AIServices/Canary")
     retention_in_days = optional(number, 90)
   })
+  nullable = false
 
   validation {
     condition     = can(regex("^[A-Za-z0-9+=,.@_-]{1,64}$", var.canary.role_name))
@@ -168,7 +175,7 @@ variable "canary" {
 
 variable "thresholds" {
   description = <<-EOT
-    Alarm thresholds, besides each profile's latency target and the quotas' fixed 80% and 95%: the Bedrock server-error
+    Alarm thresholds, besides each profile's latency targets and the quotas' fixed 80% and 95%: the Bedrock server-error
     rate in percent (Critical); how many 5-minute periods an error or throttling must last to count as sustained; how
     many canary runs in a row must fail or answer slowly; how many 1-minute periods a quota alarm looks at, and in how
     many of them usage must reach the level; the AgentCore server errors or throttles per 5 minutes that count

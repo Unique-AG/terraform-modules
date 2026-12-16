@@ -206,7 +206,7 @@ resource "aws_cloudwatch_metric_alarm" "bedrock_latency" {
   region = each.value.region
 
   alarm_name         = "${each.value.name_prefix}-bedrock-${each.value.name}-latency"
-  alarm_description  = "Warning: the 95th percentile of calls to ${each.value.name} took longer than ${each.value.latency_target_ms} ms"
+  alarm_description  = "Warning: the 95th percentile of calls to ${each.value.name} took longer than ${each.value.bedrock_latency_target_ms} ms"
   namespace          = local.bedrock_namespace
   metric_name        = "InvocationLatency"
   dimensions         = { ModelId = each.value.metric_model_id }
@@ -214,7 +214,7 @@ resource "aws_cloudwatch_metric_alarm" "bedrock_latency" {
   period             = local.five_minutes
 
   evaluation_periods  = var.thresholds.sustained_periods
-  threshold           = each.value.latency_target_ms
+  threshold           = each.value.bedrock_latency_target_ms
   comparison_operator = "GreaterThanThreshold"
   treat_missing_data  = "notBreaching"
   alarm_actions       = [each.value.alert_topic_arn]

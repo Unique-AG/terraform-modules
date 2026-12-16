@@ -90,8 +90,9 @@ variables {
       logs_key_arn    = "arn:aws:kms:us-west-2:123456789012:key/00000000-0000-0000-0000-000000000004"
       profiles = {
         nova-pro = {
-          arn               = "arn:aws:bedrock:us-west-2:123456789012:application-inference-profile/qrst9012uvwx"
-          latency_target_ms = 5000
+          arn                       = "arn:aws:bedrock:us-west-2:123456789012:application-inference-profile/qrst9012uvwx"
+          latency_target_ms         = 5000
+          bedrock_latency_target_ms = 30000
         }
       }
     }
@@ -264,6 +265,11 @@ run "bedrock_alarms_per_profile" {
   assert {
     condition     = aws_cloudwatch_metric_alarm.bedrock_latency["us-east-1/nova-pro"].extended_statistic == "p95" && aws_cloudwatch_metric_alarm.bedrock_latency["us-east-1/nova-pro"].threshold == 5000
     error_message = "The p95 latency should warn above the profile's latency target."
+  }
+
+  assert {
+    condition     = aws_cloudwatch_metric_alarm.bedrock_latency["us-west-2/nova-pro"].threshold == 30000 && aws_cloudwatch_metric_alarm.canary_slow["us-west-2/nova-pro"].threshold == 5000
+    error_message = "bedrock_latency_target_ms should move the p95 alarm and leave the canary's alarm at latency_target_ms."
   }
 }
 

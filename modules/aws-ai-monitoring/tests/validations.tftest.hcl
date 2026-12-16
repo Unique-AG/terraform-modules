@@ -169,6 +169,23 @@ run "latency_rejects_a_fraction" {
   expect_failures = [var.regions]
 }
 
+run "bedrock_latency_rejects_zero" {
+  command = plan
+
+  variables {
+    regions = {
+      "us-east-1" = {
+        name_prefix     = "ac-demo-prod-use1-ai"
+        alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
+        logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000, bedrock_latency_target_ms = 0 } }
+      }
+    }
+  }
+
+  expect_failures = [var.regions]
+}
+
 run "quota_rejects_a_bad_code" {
   command = plan
 

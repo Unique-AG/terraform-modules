@@ -20,8 +20,9 @@ module "monitoring" {
       logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
       profiles = {
         nova-pro = {
-          arn               = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh"
-          latency_target_ms = 5000
+          arn                       = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh"
+          latency_target_ms         = 5000
+          bedrock_latency_target_ms = 30000
         }
         titan-embed = {
           arn               = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/ijkl5678mnop"
