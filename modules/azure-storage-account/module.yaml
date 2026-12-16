@@ -1,9 +1,9 @@
 name: azure-storage-account
 sources:
   - https://github.com/Unique-AG/terraform-modules/tree/main/modules/azure-storage-account
-version: 9.0.0
+version: 9.1.0
 compatibility:
   unique.ai: ~> 2025.24
 changes:
-  - kind: changed
-    description: "`self_cmk.key_size` defaults to `4096` and `self_cmk.key_opts` to `[\"unwrapKey\", \"wrapKey\"]`. Existing 2048 keys rotate on apply without downtime, see Upgrading."
+  - kind: added
+    description: "Optional `immutability` per container: a time-based retention policy (write once, no change or delete for `period_in_days`)."
