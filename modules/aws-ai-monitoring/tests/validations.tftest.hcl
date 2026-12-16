@@ -483,3 +483,194 @@ run "quota_accepts_a_service_code_with_capitals" {
     }
   }
 }
+
+run "data_events_reject_a_bucket_arn" {
+  command = plan
+
+  variables {
+    regions = {
+      "us-east-1" = {
+        name_prefix     = "ac-demo-prod-use1-ai"
+        alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
+        logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        data_events     = { trail_name = "ac-demo-data-events", bucket_name = "arn:aws:s3:::store", kms_key_arn = "arn:aws:kms:us-east-1:210987654321:key/00000000-0000-0000-0000-000000000009" }
+      }
+    }
+  }
+
+  expect_failures = [var.regions]
+}
+
+run "data_events_reject_a_key_in_another_region" {
+  command = plan
+
+  variables {
+    regions = {
+      "us-east-1" = {
+        name_prefix     = "ac-demo-prod-use1-ai"
+        alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
+        logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        data_events     = { trail_name = "ac-demo-data-events", bucket_name = "s3-org-log-archive-data-events-210987654321", kms_key_arn = "arn:aws:kms:eu-west-1:210987654321:key/00000000-0000-0000-0000-000000000009" }
+      }
+    }
+  }
+
+  expect_failures = [var.regions]
+}
+
+run "slack_rejects_a_bad_channel" {
+  command = plan
+
+  variables {
+    slack = { configuration_name = "ac-demo-prod-ai-alerts", team_id = "T0123ABCDE", channel_id = "#alerts", role_name = "iam-ac-demo-prod-use1-ai-chatbot", policy_name = "iam-ac-demo-prod-use1-ai-chatbot-notifications" }
+  }
+
+  expect_failures = [var.slack]
+}
+
+run "slack_rejects_a_region_without_its_control_plane" {
+  command = plan
+
+  variables {
+    slack = { configuration_name = "ac-demo-prod-ai-alerts", team_id = "T0123ABCDE", channel_id = "C0123ABCDE", role_name = "iam-ac-demo-prod-use1-ai-chatbot", policy_name = "iam-ac-demo-prod-use1-ai-chatbot-notifications", region = "us-east-1" }
+  }
+
+  expect_failures = [var.slack]
+}
+
+run "data_events_accept_a_multi_region_key" {
+  command = plan
+
+  variables {
+    regions = {
+      "us-east-1" = {
+        name_prefix     = "ac-demo-prod-use1-ai"
+        alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
+        logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        data_events     = { trail_name = "ac-demo-data-events", bucket_name = "s3-org-log-archive-data-events-210987654321", kms_key_arn = "arn:aws:kms:us-east-1:210987654321:key/mrk-0123456789abcdef0123456789abcdef" }
+      }
+    }
+  }
+}
+
+run "data_events_reject_a_key_alias" {
+  command = plan
+
+  variables {
+    regions = {
+      "us-east-1" = {
+        name_prefix     = "ac-demo-prod-use1-ai"
+        alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
+        logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        data_events     = { trail_name = "ac-demo-data-events", bucket_name = "s3-org-log-archive-data-events-210987654321", kms_key_arn = "arn:aws:kms:us-east-1:210987654321:alias/org-log-archive" }
+      }
+    }
+  }
+
+  expect_failures = [var.regions]
+}
+
+run "slack_accepts_every_id_aws_accepts" {
+  command = plan
+
+  variables {
+    slack = { configuration_name = "ac-demo-prod-ai-alerts", team_id = "E0123ABCDE", channel_id = "D0123abcde", role_name = "iam-ac-demo-prod-use1-ai-chatbot", policy_name = "iam-ac-demo-prod-use1-ai-chatbot-notifications" }
+  }
+}
+
+run "data_events_reject_a_trail_name_with_adjacent_hyphens" {
+  command = plan
+
+  variables {
+    regions = {
+      "us-east-1" = {
+        name_prefix     = "ac-demo-prod-use1-ai"
+        alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
+        logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        data_events     = { trail_name = "ac-demo--data-events", bucket_name = "s3-org-log-archive-data-events-210987654321", kms_key_arn = "arn:aws:kms:us-east-1:210987654321:key/mrk-0123456789abcdef0123456789abcdef" }
+      }
+    }
+  }
+
+  expect_failures = [var.regions]
+}
+
+run "data_events_accept_names_with_periods" {
+  command = plan
+
+  variables {
+    regions = {
+      "us-east-1" = {
+        name_prefix     = "ac-demo-prod-use1-ai"
+        alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
+        logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        data_events     = { trail_name = "ac.demo.data-events", bucket_name = "org.log-archive.data-events", kms_key_arn = "arn:aws:kms:us-east-1:210987654321:key/mrk-0123456789abcdef0123456789abcdef" }
+      }
+    }
+  }
+}
+
+run "data_events_reject_a_trail_named_like_an_ip_address" {
+  command = plan
+
+  variables {
+    regions = {
+      "us-east-1" = {
+        name_prefix     = "ac-demo-prod-use1-ai"
+        alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
+        logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        data_events     = { trail_name = "192.168.5.4", bucket_name = "s3-org-log-archive-data-events-210987654321", kms_key_arn = "arn:aws:kms:us-east-1:210987654321:key/mrk-0123456789abcdef0123456789abcdef" }
+      }
+    }
+  }
+
+  expect_failures = [var.regions]
+}
+
+run "data_events_reject_a_bucket_with_adjacent_periods" {
+  command = plan
+
+  variables {
+    regions = {
+      "us-east-1" = {
+        name_prefix     = "ac-demo-prod-use1-ai"
+        alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
+        logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        data_events     = { trail_name = "ac-demo-data-events", bucket_name = "org..data-events", kms_key_arn = "arn:aws:kms:us-east-1:210987654321:key/mrk-0123456789abcdef0123456789abcdef" }
+      }
+    }
+  }
+
+  expect_failures = [var.regions]
+}
+
+run "data_events_reject_a_bucket_named_like_an_ip_address" {
+  command = plan
+
+  variables {
+    regions = {
+      "us-east-1" = {
+        name_prefix     = "ac-demo-prod-use1-ai"
+        alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
+        logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        data_events     = { trail_name = "ac-demo-data-events", bucket_name = "192.168.5.4", kms_key_arn = "arn:aws:kms:us-east-1:210987654321:key/mrk-0123456789abcdef0123456789abcdef" }
+      }
+    }
+  }
+
+  expect_failures = [var.regions]
+}
+
+run "slack_rejects_the_canary_role_name_in_another_case" {
+  command = plan
+
+  variables {
+    slack = { configuration_name = "ac-demo-prod-ai-alerts", team_id = "T0123ABCDE", channel_id = "C0123ABCDE", role_name = upper(var.canary.role_name), policy_name = "iam-ac-demo-prod-use1-ai-chatbot-notifications" }
+  }
+
+  expect_failures = [var.slack]
+}

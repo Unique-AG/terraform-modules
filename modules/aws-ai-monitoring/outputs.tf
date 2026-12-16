@@ -17,3 +17,18 @@ output "dashboard_arn" {
   description = "ARN of the account's dashboard"
   value       = aws_cloudwatch_dashboard.this.dashboard_arn
 }
+
+output "data_event_trail_arns" {
+  description = "ARN of the AgentCore data event trail in each Region where data_events is set"
+  value       = { for region, trail in aws_cloudtrail.data_events : region => trail.arn }
+}
+
+output "slack_role_arn" {
+  description = "ARN of the Slack channel's role, or null without a Slack channel"
+  value       = one(aws_iam_role.slack[*].arn)
+}
+
+output "slack_channel_configuration_arn" {
+  description = "ARN of the Slack channel configuration, or null without a Slack channel"
+  value       = one(aws_chatbot_slack_channel_configuration.alerts[*].chat_configuration_arn)
+}

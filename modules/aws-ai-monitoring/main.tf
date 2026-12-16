@@ -47,6 +47,9 @@ locals {
   ]...)
 
   web_search_regions  = { for region, config in var.regions : region => config if config.web_search != null }
+  data_event_regions  = { for region, config in var.regions : region => config.data_events if config.data_events != null }
+  alert_topic_arns    = sort(distinct([for config in values(var.regions) : config.alert_topic_arn]))
+  slack               = var.slack != null
   five_minutes        = 300
   bedrock_namespace   = "AWS/Bedrock"
   agentcore_namespace = "AWS/Bedrock-AgentCore"
