@@ -14,7 +14,7 @@ output "gateway_role_arn" {
 }
 
 output "gateway_role_name" {
-  description = "Name of the gateway role, for a Budgets action that attaches a Deny to it"
+  description = "Name of the gateway role"
   value       = aws_iam_role.gateway.name
 }
 
@@ -24,6 +24,6 @@ output "search_role_arn" {
 }
 
 output "search_role_name" {
-  description = "Name of the search role, for a Budgets action that attaches a Deny to it"
+  description = "Name of the search role"
   value       = aws_iam_role.search.name
 }
