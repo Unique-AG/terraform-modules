@@ -6,12 +6,13 @@ variable "regions" {
     - alert_topic_arn and logs_key_arn are the foundation's topic and logs key in that Region.
     - profiles are the ai layer's application inference profiles, keyed by a short name that keeps
       name_prefix-canary-name within 64 characters. Each gets a canary every 5 minutes and Bedrock alarms.
-      metric_model_id is the ModelId under which Amazon Bedrock publishes the profile's metrics (default: the profile's
-      ID, the last part of its ARN). request_body, if set, is the InvokeModel body, as JSON, the canary sends, for a
-      model without Converse such as an embedding model; otherwise the canary sends a fixed prompt through Converse.
-      latency_target_ms, a whole number of at least 1, is the latency above which the canary's alarm warns. The canary
-      asks for a short answer, so bedrock_latency_target_ms can set a higher one for the Bedrock latency alarm, which
-      covers every call to the profile (default: latency_target_ms).
+      metric_model_id is the ModelId under which Amazon Bedrock publishes the profile's metrics: the profile's ID.
+      request_body, if set, is the InvokeModel body, as JSON, the canary sends, for a model without Converse such as an
+      embedding model; otherwise the canary sends a fixed prompt through Converse.
+      latency_target_ms, a whole number of at least 1, is the latency above which the canary's alarm warns; a call
+      without an answer for 30 seconds fails instead. The canary asks for a short answer, so bedrock_latency_target_ms
+      can set a higher one for the Bedrock latency alarm, which covers every call to the profile (default:
+      latency_target_ms).
     - quotas are watched at 80% (Warning) and 95% (Critical) of their current value: the service and quota code, the
       unit the quota counts per (minute or second), and the metrics whose sum per minute is its usage: one to ten, as
       an alarm sums at most ten.
@@ -27,7 +28,7 @@ variable "regions" {
     logs_key_arn    = string
     profiles = optional(map(object({
       arn                       = string
-      metric_model_id           = optional(string)
+      metric_model_id           = string
       request_body              = optional(string)
       latency_target_ms         = number
       bedrock_latency_target_ms = optional(number)
@@ -88,6 +89,7 @@ variable "regions" {
     condition = alltrue(flatten([
       for config in values(var.regions) : [
         for profile in values(config.profiles) :
+        can(regex("^[a-zA-Z0-9:./_-]+$", profile.metric_model_id)) &&
         (profile.request_body == null || can(jsondecode(profile.request_body))) &&
         alltrue([
           for target in [profile.latency_target_ms, coalesce(profile.bedrock_latency_target_ms, profile.latency_target_ms)] :
@@ -95,7 +97,7 @@ variable "regions" {
         ])
       ]
     ]))
-    error_message = "Each profile's request_body must be JSON if set, and its latency_target_ms and bedrock_latency_target_ms whole numbers of at least 1."
+    error_message = "Each profile needs a metric_model_id, the profile's ID; its request_body must be JSON if set, and its latency_target_ms and bedrock_latency_target_ms whole numbers of at least 1."
   }
 
   validation {
@@ -176,12 +178,12 @@ variable "canary" {
 variable "thresholds" {
   description = <<-EOT
     Alarm thresholds, besides each profile's latency targets and the quotas' fixed 80% and 95%: the Bedrock server-error
-    rate in percent (Critical); how many 5-minute periods an error or throttling must last to count as sustained; how
-    many canary runs in a row must fail or answer slowly; how many 1-minute periods a quota alarm looks at, and in how
-    many of them usage must reach the level; the AgentCore server errors or throttles per 5 minutes that count
-    (Critical); and the requests per 5 minutes a gateway may reject, at its authorizer or as invalid, before it warns.
-    Each number of periods is a whole number from 1 to 12, quota_datapoints_to_alarm is at most quota_periods, and the
-    two AgentCore counts are at least 1.
+    rate in percent (Critical); how many 5-minute periods in a row, leaving out periods without data, an error or
+    throttling must last to count as sustained; how many canary runs in a row must fail or answer slowly; how many
+    1-minute periods a quota alarm looks at, and in how many of them usage must reach the level; the AgentCore server
+    errors or throttles per 5 minutes that count (Critical); and the requests per 5 minutes a gateway may reject, at its
+    authorizer or as invalid, before it warns. Each number of periods is a whole number from 1 to 12,
+    quota_datapoints_to_alarm is at most quota_periods, and the two AgentCore counts are at least 1.
   EOT
   type = object({
     bedrock_server_error_percent = optional(number, 5)

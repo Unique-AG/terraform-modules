@@ -16,7 +16,6 @@ locals {
         name                      = name
         name_prefix               = config.name_prefix
         alert_topic_arn           = config.alert_topic_arn
-        metric_model_id           = coalesce(profile.metric_model_id, split("/", profile.arn)[1])
         bedrock_latency_target_ms = coalesce(profile.bedrock_latency_target_ms, profile.latency_target_ms)
       })
     }

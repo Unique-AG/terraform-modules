@@ -1,8 +1,28 @@
 # thresholds sets how long a condition must last before it alarms. A Critical alarm also tells
-# the topic when it's back to OK.
+# the topic when it's back to OK. CloudWatch passes over periods without data while it finds enough
+# with data, so throttled periods with unthrottled ones between can count as in a row; see the README.
 
 locals {
   canary_runs = var.thresholds.canary_periods == 1 ? "last run" : "last ${var.thresholds.canary_periods} runs"
+
+  # Bedrock publishes a call that fails before it knows the model without ModelId, so each Region
+  # also has an alarm over every call.
+  server_error_alarms = merge(
+    { for key, profile in local.profiles : key => {
+      region          = profile.region
+      name            = "${profile.name_prefix}-bedrock-${profile.name}-server-errors"
+      calls           = "calls to ${profile.name}"
+      dimensions      = { ModelId = profile.metric_model_id }
+      alert_topic_arn = profile.alert_topic_arn
+    } },
+    { for region, config in local.canary_regions : region => {
+      region          = region
+      name            = "${config.name_prefix}-bedrock-server-errors"
+      calls           = "all Amazon Bedrock calls in ${region}"
+      dimensions      = {}
+      alert_topic_arn = config.alert_topic_arn
+    } },
+  )
 
   quota_levels = {
     warning  = { severity = "Warning", percent = 80, critical = false }
@@ -130,15 +150,15 @@ resource "aws_cloudwatch_metric_alarm" "canary_slow" {
   alarm_actions       = [each.value.alert_topic_arn]
 }
 
-# Amazon Bedrock, per profile
+# Amazon Bedrock, per profile, with server errors also per Region
 
 resource "aws_cloudwatch_metric_alarm" "bedrock_server_errors" {
-  for_each = local.profiles
+  for_each = local.server_error_alarms
 
   region = each.value.region
 
-  alarm_name          = "${each.value.name_prefix}-bedrock-${each.value.name}-server-errors"
-  alarm_description   = "Critical: more than ${var.thresholds.bedrock_server_error_percent}% of calls to ${each.value.name} failed with a server error"
+  alarm_name          = each.value.name
+  alarm_description   = "Critical: more than ${var.thresholds.bedrock_server_error_percent}% of ${each.value.calls} failed with a server error"
   evaluation_periods  = var.thresholds.sustained_periods
   threshold           = var.thresholds.bedrock_server_error_percent
   comparison_operator = "GreaterThanThreshold"
@@ -160,7 +180,7 @@ resource "aws_cloudwatch_metric_alarm" "bedrock_server_errors" {
     metric {
       namespace   = local.bedrock_namespace
       metric_name = "Invocations"
-      dimensions  = { ModelId = each.value.metric_model_id }
+      dimensions  = each.value.dimensions
       period      = local.five_minutes
       stat        = "Sum"
     }
@@ -172,7 +192,7 @@ resource "aws_cloudwatch_metric_alarm" "bedrock_server_errors" {
     metric {
       namespace   = local.bedrock_namespace
       metric_name = "InvocationServerErrors"
-      dimensions  = { ModelId = each.value.metric_model_id }
+      dimensions  = each.value.dimensions
       period      = local.five_minutes
       stat        = "Sum"
     }
@@ -185,7 +205,7 @@ resource "aws_cloudwatch_metric_alarm" "bedrock_throttles" {
   region = each.value.region
 
   alarm_name        = "${each.value.name_prefix}-bedrock-${each.value.name}-throttles"
-  alarm_description = "Critical: calls to ${each.value.name} have been throttled for ${var.thresholds.sustained_periods} periods of 5 minutes"
+  alarm_description = "Critical: calls to ${each.value.name} were throttled in ${var.thresholds.sustained_periods} periods of 5 minutes in a row, leaving out periods without data"
   namespace         = local.bedrock_namespace
   metric_name       = "InvocationThrottles"
   dimensions        = { ModelId = each.value.metric_model_id }

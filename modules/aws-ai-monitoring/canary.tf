@@ -3,6 +3,12 @@
 
 locals {
   canary_profile_arns = sort([for profile in values(local.profiles) : profile.arn])
+
+  # Built from the names: the functions need the role first.
+  canary_function_arns = [
+    for region, config in var.regions :
+    "arn:${local.partition}:lambda:${region}:${local.account_id}:function:${config.name_prefix}-canary"
+  ]
 }
 
 resource "aws_iam_role" "canary" {
@@ -18,6 +24,10 @@ resource "aws_iam_role" "canary" {
       Effect    = "Allow"
       Principal = { Service = "lambda.amazonaws.com" }
       Action    = "sts:AssumeRole"
+      Condition = {
+        StringEquals = { "aws:SourceAccount" = local.account_id }
+        ArnLike      = { "aws:SourceArn" = local.canary_function_arns }
+      }
     }]
   })
 }

@@ -6,7 +6,7 @@ locals {
     for region in keys(var.regions) : region => sort(concat(
       [for key, alarm in aws_cloudwatch_metric_alarm.canary_failing : alarm.arn if local.profiles[key].region == region],
       [for key, alarm in aws_cloudwatch_metric_alarm.canary_slow : alarm.arn if local.profiles[key].region == region],
-      [for key, alarm in aws_cloudwatch_metric_alarm.bedrock_server_errors : alarm.arn if local.profiles[key].region == region],
+      [for key, alarm in aws_cloudwatch_metric_alarm.bedrock_server_errors : alarm.arn if local.server_error_alarms[key].region == region],
       [for key, alarm in aws_cloudwatch_metric_alarm.bedrock_throttles : alarm.arn if local.profiles[key].region == region],
       [for key, alarm in aws_cloudwatch_metric_alarm.bedrock_latency : alarm.arn if local.profiles[key].region == region],
       [for key, alarm in aws_cloudwatch_metric_alarm.quota : alarm.arn if local.quotas[local.quota_alarms[key].quota].region == region],
@@ -49,15 +49,22 @@ locals {
         width  = 12
         height = 6
         properties = {
-          title  = "Amazon Bedrock: calls, server errors and throttles"
+          title  = "Amazon Bedrock: calls, errors and throttles"
           region = region
           view   = "timeSeries"
           stat   = "Sum"
           period = local.five_minutes
-          metrics = [
-            for pair in setproduct(sort(keys(config.profiles)), ["Invocations", "InvocationServerErrors", "InvocationThrottles"]) :
-            [local.bedrock_namespace, pair[1], "ModelId", local.profiles["${region}/${pair[0]}"].metric_model_id, { label = "${pair[0]} ${pair[1]}" }]
-          ]
+          # Client errors include calls refused over a quota, which aren't counted as throttles.
+          metrics = concat(
+            [
+              for pair in setproduct(sort(keys(config.profiles)), ["Invocations", "InvocationServerErrors", "InvocationClientErrors", "InvocationThrottles"]) :
+              [local.bedrock_namespace, pair[1], "ModelId", local.profiles["${region}/${pair[0]}"].metric_model_id, { label = "${pair[0]} ${pair[1]}" }]
+            ],
+            [
+              for metric in ["InvocationServerErrors", "InvocationClientErrors"] :
+              [local.bedrock_namespace, metric, { label = "All calls ${metric}" }]
+            ],
+          )
         }
       },
       {

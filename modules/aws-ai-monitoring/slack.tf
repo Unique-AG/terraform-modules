@@ -36,6 +36,7 @@ resource "aws_iam_role" "slack" {
   path                 = var.role_path
   permissions_boundary = var.permissions_boundary_arn
 
+  # No source condition: AWS doesn't document that this service sends one; see the README.
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{

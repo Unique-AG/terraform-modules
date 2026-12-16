@@ -11,6 +11,7 @@ variables {
       profiles = {
         nova-pro = {
           arn               = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh"
+          metric_model_id   = "abcd1234efgh"
           latency_target_ms = 5000
         }
       }
@@ -33,6 +34,23 @@ run "regions_reject_none" {
   expect_failures = [var.regions]
 }
 
+run "profiles_reject_an_empty_metric_model_id" {
+  command = plan
+
+  variables {
+    regions = {
+      us-east-1 = {
+        name_prefix     = "ac-demo-prod-use1-ai"
+        alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
+        logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "", latency_target_ms = 5000 } }
+      }
+    }
+  }
+
+  expect_failures = [var.regions]
+}
+
 run "regions_reject_a_name" {
   command = plan
 
@@ -42,7 +60,7 @@ run "regions_reject_a_name" {
         name_prefix     = "ac-demo-prod-use1-ai"
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "abcd1234efgh", latency_target_ms = 5000 } }
       }
     }
   }
@@ -59,7 +77,7 @@ run "name_prefix_rejects_uppercase" {
         name_prefix     = "AC-demo"
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "abcd1234efgh", latency_target_ms = 5000 } }
       }
     }
   }
@@ -76,7 +94,7 @@ run "topic_rejects_another_region" {
         name_prefix     = "ac-demo-prod-use1-ai"
         alert_topic_arn = "arn:aws:sns:us-west-2:123456789012:ac-demo-prod-usw2-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "abcd1234efgh", latency_target_ms = 5000 } }
       }
     }
   }
@@ -93,7 +111,7 @@ run "logs_key_rejects_an_alias" {
         name_prefix     = "ac-demo-prod-use1-ai"
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:alias/ai-logs"
-        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "abcd1234efgh", latency_target_ms = 5000 } }
       }
     }
   }
@@ -110,7 +128,7 @@ run "profile_rejects_a_system_profile" {
         name_prefix     = "ac-demo-prod-use1-ai"
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.amazon.nova-pro-v1:0", latency_target_ms = 5000 } }
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.amazon.nova-pro-v1:0", metric_model_id = "us.amazon.nova-pro-v1:0", latency_target_ms = 5000 } }
       }
     }
   }
@@ -127,7 +145,7 @@ run "profile_rejects_a_name_too_long_for_its_schedule" {
         name_prefix     = "ac-demo-prod-use1-ai"
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        profiles        = { aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        profiles        = { aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "abcd1234efgh", latency_target_ms = 5000 } }
       }
     }
   }
@@ -144,7 +162,7 @@ run "request_body_rejects_text" {
         name_prefix     = "ac-demo-prod-use1-ai"
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        profiles        = { titan = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", request_body = "ok", latency_target_ms = 2000 } }
+        profiles        = { titan = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "abcd1234efgh", request_body = "ok", latency_target_ms = 2000 } }
       }
     }
   }
@@ -161,7 +179,7 @@ run "latency_rejects_a_fraction" {
         name_prefix     = "ac-demo-prod-use1-ai"
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 0.5 } }
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "abcd1234efgh", latency_target_ms = 0.5 } }
       }
     }
   }
@@ -178,7 +196,7 @@ run "bedrock_latency_rejects_zero" {
         name_prefix     = "ac-demo-prod-use1-ai"
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000, bedrock_latency_target_ms = 0 } }
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "abcd1234efgh", latency_target_ms = 5000, bedrock_latency_target_ms = 0 } }
       }
     }
   }
@@ -195,7 +213,7 @@ run "quota_rejects_a_bad_code" {
         name_prefix     = "ac-demo-prod-use1-ai"
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "abcd1234efgh", latency_target_ms = 5000 } }
         quotas          = { q = { service_code = "bedrock", quota_code = "L_1234ABCD", usage = [{ namespace = "AWS/Bedrock", metric_name = "EstimatedTPMQuotaUsage", dimensions = { ModelId = "m" } }] } }
       }
     }
@@ -213,7 +231,7 @@ run "quota_rejects_per_hour" {
         name_prefix     = "ac-demo-prod-use1-ai"
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "abcd1234efgh", latency_target_ms = 5000 } }
         quotas          = { q = { service_code = "bedrock", quota_code = "L-0000000A", usage = [{ namespace = "AWS/Bedrock", metric_name = "EstimatedTPMQuotaUsage", dimensions = { ModelId = "m" } }], per = "hour" } }
       }
     }
@@ -231,7 +249,7 @@ run "quota_rejects_no_usage" {
         name_prefix     = "ac-demo-prod-use1-ai"
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "abcd1234efgh", latency_target_ms = 5000 } }
         quotas          = { q = { service_code = "bedrock", quota_code = "L-0000000A", usage = [] } }
       }
     }
@@ -249,7 +267,7 @@ run "quota_rejects_more_than_ten_usage_metrics" {
         name_prefix     = "ac-demo-prod-use1-ai"
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "abcd1234efgh", latency_target_ms = 5000 } }
         quotas = { q = { service_code = "bedrock", quota_code = "L-0000000A", usage = [
           for index in range(11) : { namespace = "AWS/Bedrock", metric_name = "Invocations", dimensions = { ModelId = "model-${index}" } }
         ] } }
@@ -269,7 +287,7 @@ run "gateway_rejects_another_region" {
         name_prefix     = "ac-demo-prod-use1-ai"
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "abcd1234efgh", latency_target_ms = 5000 } }
         gateways        = { mcp = "arn:aws:bedrock-agentcore:us-west-2:123456789012:gateway/ac-demo-mcp-abcdefghij" }
       }
     }
@@ -287,7 +305,7 @@ run "web_search_rejects_zero" {
         name_prefix     = "ac-demo-prod-use1-ai"
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "abcd1234efgh", latency_target_ms = 5000 } }
         web_search      = { latency_target_ms = 0 }
       }
     }
@@ -398,6 +416,7 @@ run "logs_key_accepts_a_multi_region_key" {
         profiles = {
           nova-pro = {
             arn               = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcdef123456"
+            metric_model_id   = "abcdef123456"
             latency_target_ms = 5000
           }
         }
@@ -472,6 +491,7 @@ run "regions_accept_the_european_sovereign_cloud" {
         profiles = {
           nova-pro = {
             arn               = "arn:aws-eusc:bedrock:eusc-de-east-1:123456789012:application-inference-profile/abcd1234efgh"
+            metric_model_id   = "abcd1234efgh"
             latency_target_ms = 5000
           }
         }
@@ -510,7 +530,7 @@ run "data_events_reject_a_bucket_arn" {
         name_prefix     = "ac-demo-prod-use1-ai"
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "abcd1234efgh", latency_target_ms = 5000 } }
         data_events     = { trail_name = "ac-demo-data-events", bucket_name = "arn:aws:s3:::store", kms_key_arn = "arn:aws:kms:us-east-1:210987654321:key/00000000-0000-0000-0000-000000000009" }
       }
     }
@@ -528,7 +548,7 @@ run "data_events_reject_a_key_in_another_region" {
         name_prefix     = "ac-demo-prod-use1-ai"
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "abcd1234efgh", latency_target_ms = 5000 } }
         data_events     = { trail_name = "ac-demo-data-events", bucket_name = "s3-org-log-archive-data-events-210987654321", kms_key_arn = "arn:aws:kms:eu-west-1:210987654321:key/00000000-0000-0000-0000-000000000009" }
       }
     }
@@ -566,7 +586,7 @@ run "data_events_accept_a_multi_region_key" {
         name_prefix     = "ac-demo-prod-use1-ai"
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "abcd1234efgh", latency_target_ms = 5000 } }
         data_events     = { trail_name = "ac-demo-data-events", bucket_name = "s3-org-log-archive-data-events-210987654321", kms_key_arn = "arn:aws:kms:us-east-1:210987654321:key/mrk-0123456789abcdef0123456789abcdef" }
       }
     }
@@ -582,7 +602,7 @@ run "data_events_reject_a_key_alias" {
         name_prefix     = "ac-demo-prod-use1-ai"
         alert_topic_arn = "arn:aws:sns:us-east-1:123456789012:ac-demo-prod-use1-ai-alerts"
         logs_key_arn    = "arn:aws:kms:us-east-1:123456789012:key/00000000-0000-0000-0000-000000000002"
-        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", latency_target_ms = 5000 } }
+        profiles        = { nova-pro = { arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh", metric_model_id = "abcd1234efgh", latency_target_ms = 5000 } }
         data_events     = { trail_name = "ac-demo-data-events", bucket_name = "s3-org-log-archive-data-events-210987654321", kms_key_arn = "arn:aws:kms:us-east-1:210987654321:alias/org-log-archive" }
       }
     }

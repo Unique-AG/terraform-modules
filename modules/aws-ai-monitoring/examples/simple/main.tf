@@ -21,11 +21,13 @@ module "monitoring" {
       profiles = {
         nova-pro = {
           arn                       = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh"
+          metric_model_id           = "abcd1234efgh"
           latency_target_ms         = 5000
           bedrock_latency_target_ms = 30000
         }
         titan-embed = {
           arn               = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/ijkl5678mnop"
+          metric_model_id   = "ijkl5678mnop"
           request_body      = jsonencode({ inputText = "ok" })
           latency_target_ms = 2000
         }

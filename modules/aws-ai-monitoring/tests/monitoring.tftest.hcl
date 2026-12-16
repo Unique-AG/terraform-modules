@@ -45,6 +45,7 @@ variables {
       profiles = {
         nova-pro = {
           arn               = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh"
+          metric_model_id   = "abcd1234efgh"
           latency_target_ms = 5000
         }
         titan-embed = {
@@ -91,6 +92,7 @@ variables {
       profiles = {
         nova-pro = {
           arn                       = "arn:aws:bedrock:us-west-2:123456789012:application-inference-profile/qrst9012uvwx"
+          metric_model_id           = "qrst9012uvwx"
           latency_target_ms         = 5000
           bedrock_latency_target_ms = 30000
         }
@@ -184,6 +186,17 @@ run "canary_role_invokes_only_the_watched_profiles" {
   }
 
   assert {
+    condition = jsondecode(aws_iam_role.canary.assume_role_policy).Statement[0].Condition == {
+      StringEquals = { "aws:SourceAccount" = "123456789012" }
+      ArnLike = { "aws:SourceArn" = [
+        "arn:aws:lambda:us-east-1:123456789012:function:ac-demo-prod-use1-ai-canary",
+        "arn:aws:lambda:us-west-2:123456789012:function:ac-demo-prod-usw2-ai-canary",
+      ] }
+    }
+    error_message = "Lambda should assume the canary role only for the canary functions."
+  }
+
+  assert {
     condition = (
       toset([for statement in jsondecode(aws_iam_role_policy.canary.policy).Statement : statement.Resource if statement.Sid == "InvokeTheWatchedProfiles"][0]) == toset([
         "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/abcd1234efgh",
@@ -249,7 +262,28 @@ run "bedrock_alarms_per_profile" {
       [for query in aws_cloudwatch_metric_alarm.bedrock_server_errors["us-east-1/nova-pro"].metric_query : query.metric[0].dimensions["ModelId"] if query.id == "invocations"][0] == "abcd1234efgh" &&
       [for query in aws_cloudwatch_metric_alarm.bedrock_server_errors["us-east-1/titan-embed"].metric_query : query.metric[0].dimensions["ModelId"] if query.id == "errors"][0] == "amazon.titan-embed-text-v2:0"
     )
-    error_message = "Bedrock metrics should be read under the profile's ID unless metric_model_id is set."
+    error_message = "Bedrock metrics should be read under the profile's metric_model_id."
+  }
+
+  assert {
+    condition = (
+      toset(keys(aws_cloudwatch_metric_alarm.bedrock_server_errors)) == toset(["us-east-1", "us-west-2", "us-east-1/nova-pro", "us-east-1/titan-embed", "us-west-2/nova-pro"]) &&
+      aws_cloudwatch_metric_alarm.bedrock_server_errors["us-west-2"].alarm_name == "ac-demo-prod-usw2-ai-bedrock-server-errors" &&
+      aws_cloudwatch_metric_alarm.bedrock_server_errors["us-west-2"].region == "us-west-2" &&
+      aws_cloudwatch_metric_alarm.bedrock_server_errors["us-west-2"].alarm_actions == toset(["arn:aws:sns:us-west-2:123456789012:ac-demo-prod-usw2-ai-alerts"]) &&
+      alltrue([for query in aws_cloudwatch_metric_alarm.bedrock_server_errors["us-west-2"].metric_query : try(length(query.metric[0].dimensions), 0) == 0])
+    )
+    error_message = "Each Region should also alarm on the server errors of every call, read without ModelId."
+  }
+
+  assert {
+    condition = alltrue([
+      for alarm in values(aws_cloudwatch_metric_alarm.bedrock_server_errors) : (
+        one([for query in alarm.metric_query : query.expression if query.return_data == true]) == "IF(invocations > 0, 100 * errors / invocations, 0)" &&
+        { for query in alarm.metric_query : query.id => query.metric[0].metric_name if length(query.metric) > 0 } == { invocations = "Invocations", errors = "InvocationServerErrors" }
+      )
+    ])
+    error_message = "Each server-error alarm should look at the share of calls that failed with a server error, in percent."
   }
 
   assert {
@@ -459,6 +493,19 @@ run "dashboard_shows_each_region" {
   }
 
   assert {
+    condition = {
+      for widget in jsondecode(aws_cloudwatch_dashboard.this.dashboard_body).widgets : widget.properties.region => {
+        profiles  = [for metric in widget.properties.metrics : metric[3] if metric[1] == "InvocationClientErrors" && length(metric) == 5]
+        all_calls = [for metric in widget.properties.metrics : metric[1] if length(metric) == 3]
+      } if try(widget.properties.title, "") == "Amazon Bedrock: calls, errors and throttles"
+      } == {
+      us-east-1 = { profiles = ["abcd1234efgh", "amazon.titan-embed-text-v2:0"], all_calls = ["InvocationServerErrors", "InvocationClientErrors"] }
+      us-west-2 = { profiles = ["qrst9012uvwx"], all_calls = ["InvocationServerErrors", "InvocationClientErrors"] }
+    }
+    error_message = "The Bedrock chart should show client errors, and the errors of every call without ModelId."
+  }
+
+  assert {
     condition = (
       length([for widget in jsondecode(aws_cloudwatch_dashboard.this.dashboard_body).widgets : widget if try(startswith(widget.properties.title, "Web Search: "), false)]) == 4 &&
       alltrue([
@@ -511,6 +558,7 @@ run "critical_alarms_also_report_recovery" {
       for alarm in [
         aws_cloudwatch_metric_alarm.canary_failing["us-east-1/nova-pro"],
         aws_cloudwatch_metric_alarm.bedrock_server_errors["us-east-1/nova-pro"],
+        aws_cloudwatch_metric_alarm.bedrock_server_errors["us-east-1"],
         aws_cloudwatch_metric_alarm.bedrock_throttles["us-east-1/nova-pro"],
         aws_cloudwatch_metric_alarm.quota["us-east-1/nova-pro-tokens/critical"],
         aws_cloudwatch_metric_alarm.web_search["us-east-1/errors"],
