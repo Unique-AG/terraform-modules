@@ -1,6 +1,5 @@
-# thresholds sets how long a condition must last before it alarms. A Critical alarm also tells
-# the topic when it's back to OK. CloudWatch passes over periods without data while it finds enough
-# with data, so throttled periods with unthrottled ones between can count as in a row; see the README.
+# thresholds sets how long a condition must last before it alarms; periods without data may not
+# end a run, see the README. A Critical alarm also tells the topic when it's back to OK.
 
 locals {
   canary_runs = var.thresholds.canary_periods == 1 ? "last run" : "last ${var.thresholds.canary_periods} runs"
