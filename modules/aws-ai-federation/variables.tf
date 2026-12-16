@@ -4,13 +4,13 @@ variable "oidc_issuer_url" {
   nullable    = false
 
   validation {
-    condition     = can(regex("^https://[a-z0-9.-]+(/[A-Za-z0-9._~-]+)*/?$", var.oidc_issuer_url))
-    error_message = "oidc_issuer_url must be an https:// URL with a host and an optional path, and no port, query or fragment."
+    condition     = length(var.oidc_issuer_url) <= 255 && can(regex("^https://[A-Za-z0-9.-]+(/([A-Za-z0-9._~!$&'()*+,;=:@-]|%[0-9A-Fa-f]{2})+)*/?$", var.oidc_issuer_url))
+    error_message = "oidc_issuer_url must be an https:// URL of at most 255 characters with a host and an optional path, and no port, query or fragment."
   }
 }
 
 variable "source_ip_cidrs" {
-  description = "Egress addresses of the caller's installation, as CIDR blocks. Both roles are assumed and used only from these addresses."
+  description = "Egress addresses of the caller's installation, as CIDR blocks in canonical form (lowercase, no host bits), each once and no wider than /8 (IPv4) or /32 (IPv6). Both roles are assumed and used only from these addresses."
   type        = list(string)
   nullable    = false
 
@@ -36,7 +36,7 @@ variable "source_ip_cidrs" {
 }
 
 variable "gateway" {
-  description = "The gateway role the model gateway (LiteLLM) assumes: its name, the Kubernetes service account as namespace:name, and the source Regions whose application inference profiles it may invoke."
+  description = "The gateway role the model gateway (LiteLLM) assumes: its name, the Kubernetes service account as namespace:name, and the source Regions, each once, whose application inference profiles it may invoke."
   type = object({
     role_name       = string
     service_account = string
@@ -66,7 +66,7 @@ variable "gateway" {
 }
 
 variable "search" {
-  description = "The search role the search proxy assumes to call AgentCore Web Search: its name, the Kubernetes service account as namespace:name, and the Regions it may search in."
+  description = "The search role the search proxy assumes to call AgentCore Web Search: its name, the Kubernetes service account as namespace:name, which must differ from the gateway's, and the Regions, each once, it may search in."
   type = object({
     role_name       = string
     service_account = string
@@ -111,7 +111,7 @@ variable "permissions_boundary_arn" {
   nullable    = true
 
   validation {
-    condition     = var.permissions_boundary_arn == null || can(regex("^arn:aws[a-z-]*:iam::[0-9]{12}:policy/.+$", var.permissions_boundary_arn))
+    condition     = var.permissions_boundary_arn == null || can(regex("^arn:aws[a-z-]*:iam::([0-9]{12}|aws):policy/.+$", var.permissions_boundary_arn))
     error_message = "permissions_boundary_arn must be an IAM policy ARN or null."
   }
 }
@@ -123,7 +123,7 @@ variable "role_path" {
   nullable    = false
 
   validation {
-    condition     = length(var.role_path) <= 512 && can(regex("^/([A-Za-z0-9+=,.@_-]+/)*$", var.role_path))
-    error_message = "role_path must start and end with a slash, such as / or /ai/, and hold at most 512 characters."
+    condition     = length(var.role_path) <= 512 && can(regex("^(/|/[\\x21-\\x7F]+/)$", var.role_path))
+    error_message = "role_path must be / or start and end with a slash, such as /ai/, with printable ASCII between, and hold at most 512 characters."
   }
 }

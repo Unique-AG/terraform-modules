@@ -1,6 +1,3 @@
-# Each role's permissions are one inline policy, and nothing manages its attached policies
-# exclusively, so a Deny attached by an AWS Budgets action stays until the budget lifts it.
-
 data "aws_caller_identity" "current" {}
 
 data "aws_partition" "current" {}

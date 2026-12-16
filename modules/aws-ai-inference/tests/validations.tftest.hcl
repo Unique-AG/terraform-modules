@@ -159,7 +159,7 @@ run "quota_rejects_a_bad_code" {
         quota_requests = {
           tokens = {
             service_code  = "bedrock"
-            quota_code    = "Q-1"
+            quota_code    = "L_0000000A"
             expected_peak = 100
           }
         }
@@ -230,4 +230,100 @@ run "quota_headroom_rejects_less_than_the_peak" {
   }
 
   expect_failures = [var.quota_headroom]
+}
+
+run "invocation_logging_accepts_a_role_under_any_iam_path" {
+  command = plan
+
+  variables {
+    regions = {
+      "us-east-1" = {
+        invocation_logging = {
+          log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+          role_arn       = "arn:aws:iam::123456789012:role/ai~team+ops/eu/iam-ac-demo-prod-use1-ai-invocation-logging"
+        }
+        profiles       = {}
+        quota_requests = {}
+      }
+    }
+  }
+}
+
+run "invocation_logging_rejects_a_space_in_the_role_path" {
+  command = plan
+
+  variables {
+    regions = {
+      "us-east-1" = {
+        invocation_logging = {
+          log_group_name = "/ac-demo-prod-use1/bedrock/model-invocations"
+          role_arn       = "arn:aws:iam::123456789012:role/ai team/iam-ac-demo-prod-use1-ai-invocation-logging"
+        }
+        profiles       = {}
+        quota_requests = {}
+      }
+    }
+  }
+
+  expect_failures = [var.regions]
+}
+
+run "quota_accepts_a_service_code_with_capitals" {
+  command = plan
+
+  variables {
+    regions = {
+      "us-east-1" = {
+        invocation_logging = null
+        profiles           = {}
+        quota_requests = {
+          "services" = {
+            service_code  = "AWSCloudMap"
+            quota_code    = "L-0000000A"
+            expected_peak = 100
+          }
+        }
+      }
+    }
+  }
+}
+
+run "profile_rejects_an_arn_as_its_source" {
+  command = plan
+
+  variables {
+    regions = {
+      "us-east-1" = {
+        invocation_logging = null
+        profiles = {
+          "ac-demo-prod-use1-nova-pro" = {
+            system_profile_id = "arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.amazon.nova-pro-v1:0"
+          }
+        }
+        quota_requests = {}
+      }
+    }
+  }
+
+  expect_failures = [var.regions]
+}
+
+run "profile_rejects_an_empty_source" {
+  command = plan
+
+  variables {
+    regions = {
+      "us-east-1" = {
+        invocation_logging = null
+        profiles = {
+          "ac-demo-prod-use1-nova-pro" = {
+            model_id = ""
+          }
+        }
+        quota_requests = {}
+      }
+    }
+  }
+
+  expect_failures = [var.regions]
 }

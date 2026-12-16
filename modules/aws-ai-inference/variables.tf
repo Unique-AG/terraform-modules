@@ -2,7 +2,7 @@ variable "regions" {
   description = <<-EOT
     The account's source Regions, keyed by Region code. For each: the application inference profiles to create (keyed by
     profile name, each copying either a system-defined inference profile or a foundation model), the quota increases to
-    request, keyed by a label, each from the expected peak, and invocation_logging: the log group and the role Amazon
+    request, keyed by a label, each from an expected peak above zero, and invocation_logging: the log group and the role Amazon
     Bedrock writes with, from the foundation layer, or null for no setting from this module. Changing a Region to null
     deletes the setting this module made, which turns invocation logging off in that Region.
   EOT
@@ -32,7 +32,7 @@ variable "regions" {
       for settings in values(var.regions) :
       settings.invocation_logging == null ? true : (
         can(regex("^[.\\-_/#A-Za-z0-9]{1,512}$", settings.invocation_logging.log_group_name)) && !startswith(settings.invocation_logging.log_group_name, "aws/") &&
-        can(regex("^arn:aws[a-z-]*:iam::[0-9]{12}:role/([A-Za-z0-9+=,.@_-]+/)*[A-Za-z0-9+=,.@_-]{1,64}$", settings.invocation_logging.role_arn))
+        can(regex("^arn:aws[a-z-]*:iam::[0-9]{12}:role/([\\x21-\\x7F]+/)?[A-Za-z0-9+=,.@_-]{1,64}$", settings.invocation_logging.role_arn))
       )
     ])
     error_message = "Each invocation_logging needs a log_group_name of 1 to 512 letters, digits or . - _ / # that doesn't start with aws/, and a role_arn that is an IAM role ARN."
@@ -51,8 +51,19 @@ variable "regions" {
   validation {
     condition = alltrue(flatten([
       for settings in values(var.regions) : [
+        for profile in values(settings.profiles) : [
+          for id in [profile.system_profile_id, profile.model_id] : id == null ? true : can(regex("^[a-zA-Z0-9:.-]+$", id))
+        ]
+      ]
+    ]))
+    error_message = "Each system_profile_id and model_id must be an ID such as us.amazon.nova-pro-v1:0, not an ARN."
+  }
+
+  validation {
+    condition = alltrue(flatten([
+      for settings in values(var.regions) : [
         for request in values(settings.quota_requests) :
-        can(regex("^[a-z0-9-]+$", request.service_code)) && can(regex("^L-[A-F0-9]{8}$", request.quota_code)) && request.expected_peak > 0
+        can(regex("^[a-zA-Z][a-zA-Z0-9-]{1,62}$", request.service_code)) && can(regex("^[a-zA-Z][a-zA-Z0-9-]{1,127}$", request.quota_code)) && request.expected_peak > 0
       ]
     ]))
     error_message = "Each quota request needs a service code such as bedrock, a quota code such as L-12345678, and an expected peak above zero."
@@ -60,7 +71,7 @@ variable "regions" {
 }
 
 variable "quota_headroom" {
-  description = "Factor over the expected peak at which quotas are requested, such as 1.5 for half as much again."
+  description = "Factor over the expected peak at which quotas are requested, at least 1, such as 1.5 for half as much again."
   type        = number
   default     = 1.5
   nullable    = false
