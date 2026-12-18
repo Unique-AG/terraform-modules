@@ -15,15 +15,23 @@ Each rule says how it is checked. The **gate** is the set of required checks a p
 
 Format with `terraform fmt` and follow the style guide. Put each module in its own directory, with `main.tf`, `variables.tf`, `outputs.tf` and a README that terraform-docs generates, and the `terraform` block in a file of its own. Use snake_case names that don't repeat the resource type.
 
-**Checked by:** the gate (`terraform fmt -check`, TFLint, terraform-docs) and review (layout).
+A file, folder, configuration or custom check that applies only to AWS says so: `aws` in its name, or a place under an `aws/` folder.
+
+A comment says why, not what the code already shows. A document links another document instead of restating it.
+
+**Checked by:** the gate (`terraform fmt -check`, TFLint, terraform-docs) and review (layout, naming, comments).
 
 ### IAC-02 Pinned versions
 
 Every module and layer sets `required_version`, and gives a version constraint for each provider in `required_providers`. A layer commits its `.terraform.lock.hcl`.
 
+Each lower bound is the first release that ships everything the code uses: every resource, argument and block for a provider, and for Terraform every language and test feature, such as `override_during` in a mock provider. Take it from the release notes, not from the version you happen to run.
+
+Pin every version so that Renovate can raise it, the images and tools a script runs included.
+
 A layer calls a module from this repository at a release: the full commit SHA its release tag points to (`?ref=<sha>`), since a tag can be moved and a SHA can't. A comment directly above the `source` line names the release, with its fields in this order, so update automation can raise the pin, for example `# renovate: datasource=github-tags depName=aws-naming packageName=unique-ag/terraform-modules currentValue=1.0.0`. A layer never calls a module by branch, by a commit that isn't a release, or as a copy kept in another repository. A module never declares a `provider` block; its caller passes the providers in ([low coupling](./DESIGN.md#low-coupling-high-cohesion)).
 
-**Checked by:** the gate (TFLint `terraform_required_version`, `terraform_required_providers`, `terraform_module_pinned_source`) and review (the SHA is the one the named release's tag points to).
+**Checked by:** the gate (TFLint `terraform_required_version`, `terraform_required_providers`, `terraform_module_pinned_source`) and review (the SHA is the one the named release's tag points to, the lower bounds, Renovate coverage).
 
 ### IAC-03 Typed and validated inputs
 
@@ -36,9 +44,13 @@ Every variable has a type and a description. Add a `validation` block for every 
 
 An input with no value that is right for every caller is required, as [explicitness](./DESIGN.md#explicitness) asks. Don't give it a placeholder default such as `000000000000`, a default Region or `unspecified`.
 
-Expose a module's behaviour as a validated variable instead of hard-coding it inside the module. Use the name other modules already use for the same value, not a synonym.
+A validation accepts every value AWS accepts and rejects the rest, except where another rule of this standard or the module's own use of the value needs less, such as IAC-06's customer managed keys or a name AWS turns into a lowercase ID that a trust policy matches; the variable's description then says which. Take the format from the service's API reference: IAM names, for example, are unique regardless of case, and a multi-Region KMS key ID starts with `mrk-`.
 
-**Checked by:** the gate (`terraform validate`, TFLint `terraform_typed_variables`, and `terraform_documented_variables` for modules), the plan (each environment's values pass the validations) and review (validations, defaults, and descriptions in layers).
+Terraform skips the right-hand side of `&&` and `||` only from 1.12; earlier releases evaluate both sides, so `var.config == null || var.config.enabled` fails when `var.config` is null. While `required_version` admits a release before 1.12, write the guard as a conditional, which reports errors only from the branch it takes: `var.config == null ? true : var.config.enabled`. Wrapping the condition in `try(..., false)` turns that case into false, not true. Don't wrap a condition in `can()` either: it is true whenever the condition evaluates, even to false.
+
+Expose a module's behaviour as a validated variable instead of hard-coding it inside the module: thresholds, multipliers and the actions a budget or an alarm takes included. The actions a module's own policies allow or deny stay in code, named as IAC-05 asks, so no caller can widen or weaken them. Use the name other modules already use for the same value, not a synonym.
+
+**Checked by:** the gate (`terraform validate`, TFLint `terraform_typed_variables`, and `terraform_documented_variables` for modules), the plan (each environment's values pass the validations) and review (validations that match AWS's formats and guard what can fail, behaviour exposed as variables, defaults, and descriptions in layers).
 
 ### IAC-04 No hard-coded accounts or Regions
 
@@ -106,7 +118,9 @@ A layer owns the resources it defines, and no other layer changes them. A later 
 
 A layer doesn't read another layer's state with `terraform_remote_state`, which would need access to that state.
 
-A module returns as outputs every ID, ARN and name its callers need. Callers never take one apart from an ARN.
+A module returns as outputs every ID, ARN and name its callers need. Callers never take one apart from an ARN, and neither does a module: when it needs a name or an account ID, it takes that as an input of its own.
+
+A module covers one concern, not one layer ([low coupling, high cohesion](./DESIGN.md#low-coupling-high-cohesion)). A module that writes to a destination others write to as well, such as an account's log group, bucket or alert topic, takes it as an input from the layer that owns it, as the Azure modules take a Log Analytics workspace. A log group that only the module's own function writes to belongs with that function. A setting that applies to a whole account or Region, such as Bedrock's model invocation logging, is optional in a module and takes what it needs as inputs, since only one layer may own it. Before adding a control that covers a whole account, such as a budget, check that no other layer already owns it.
 
 **Checked by:** review.
 
@@ -183,9 +197,9 @@ A code owner who isn't the author approves every change, and approves again afte
 
 Before approving, the reviewer reads the plan and checks what the gate can't:
 
-- IAC-01: layout
-- IAC-02: the SHA is the one the named release's tag points to
-- IAC-03: validations, defaults, and descriptions in layers
+- IAC-01: layout, AWS-only files named as such, comments and documents that don't restate
+- IAC-02: the SHA is the one the named release's tag points to, the lower bounds, Renovate coverage
+- IAC-03: validations that match AWS's formats and guard what can fail, behaviour exposed as variables, defaults, and descriptions in layers
 - IAC-04
 - IAC-05: statements the scanners don't cover
 - IAC-06: the key for each purpose

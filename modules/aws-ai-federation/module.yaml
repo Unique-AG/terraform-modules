@@ -1,7 +1,7 @@
 name: aws-ai-federation
 sources:
   - https://github.com/Unique-AG/terraform-modules/tree/main/modules/aws-ai-federation
-version: 1.0.0-rc.1
+version: 1.0.0-rc.2
 changes:
-  - kind: added
-    description: "Federation for an installation outside AWS: an OIDC provider for its cluster, a gateway role that invokes the account's application inference profiles and a search role for AgentCore Web Search, both bound to the installation's egress addresses, optionally under their own IAM path."
+  - kind: fixed
+    description: "oidc_issuer_url accepts an uppercase host and every valid path character, and at most 255 characters; permissions_boundary_arn accepts an AWS managed policy; and role_path any path IAM accepts. The documentation no longer describes a spend limit that attaches a Deny to the roles: the account's spend limit is in the landing zone's management account."
