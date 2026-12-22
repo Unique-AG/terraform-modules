@@ -57,6 +57,63 @@ run "profiles_copy_a_system_profile_or_a_model_in_their_region" {
   }
 }
 
+run "profile_ids_and_arns_by_region_and_name" {
+  command = plan
+
+  override_resource {
+    target          = aws_bedrock_inference_profile.this["us-east-1/ac-demo-prod-use1-nova-pro"]
+    override_during = plan
+    values = {
+      id  = "aaaa1111bbbb"
+      arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/aaaa1111bbbb"
+    }
+  }
+
+  override_resource {
+    target          = aws_bedrock_inference_profile.this["us-east-1/ac-demo-prod-use1-titan"]
+    override_during = plan
+    values = {
+      id  = "cccc2222dddd"
+      arn = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/cccc2222dddd"
+    }
+  }
+
+  override_resource {
+    target          = aws_bedrock_inference_profile.this["us-west-2/ac-demo-prod-usw2-nova-pro"]
+    override_during = plan
+    values = {
+      id  = "eeee3333ffff"
+      arn = "arn:aws:bedrock:us-west-2:123456789012:application-inference-profile/eeee3333ffff"
+    }
+  }
+
+  assert {
+    condition = jsonencode(output.inference_profile_ids) == jsonencode({
+      "us-east-1" = {
+        "ac-demo-prod-use1-nova-pro" = "aaaa1111bbbb"
+        "ac-demo-prod-use1-titan"    = "cccc2222dddd"
+      }
+      "us-west-2" = {
+        "ac-demo-prod-usw2-nova-pro" = "eeee3333ffff"
+      }
+    })
+    error_message = "Each profile's ID should be under its Region and name."
+  }
+
+  assert {
+    condition = jsonencode(output.inference_profile_arns) == jsonencode({
+      "us-east-1" = {
+        "ac-demo-prod-use1-nova-pro" = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/aaaa1111bbbb"
+        "ac-demo-prod-use1-titan"    = "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/cccc2222dddd"
+      }
+      "us-west-2" = {
+        "ac-demo-prod-usw2-nova-pro" = "arn:aws:bedrock:us-west-2:123456789012:application-inference-profile/eeee3333ffff"
+      }
+    })
+    error_message = "Each profile's ARN should be under its Region and name."
+  }
+}
+
 run "quota_requested_at_one_and_a_half_times_the_peak" {
   command = plan
 

@@ -22,7 +22,7 @@ Every alarm goes to its Region's alert topic, and its description starts with it
 
 ## Using it in a layer
 
-- Pass each Region's alert topic and logs key from the foundation layer, the profiles' ARNs and IDs from the `ai` layer (`aws-ai-inference` outputs the ARNs; its output for the IDs is still to come), and the gateway ARNs from the gateways layer. Take every name from the naming module.
+- Pass each Region's alert topic and logs key from the foundation layer, the profiles' ARNs and IDs from the `ai` layer (`aws-ai-inference` outputs both, the IDs from `1.0.0-rc.3`), and the gateway ARNs from the gateways layer. Take every name from the naming module.
 - If the account has a hard spend limit, exempt the canary's role (`canary_role_arn`) from it, so the canary keeps testing while the limit holds. The landing zone that creates the account sets the limit, so the exemption goes there, not in this layer.
 - Name in the layer's README who answers a Critical alarm, and how. The module only sends to the alert topic, and Slack doesn't page anyone: for a response at night, subscribe a paging service to the topic.
 - List as quotas the Amazon Bedrock token and request quotas of each profile's model and the AgentCore quotas, each with the metrics whose sum per minute is its usage, such as `EstimatedTPMQuotaUsage` for a tokens-per-minute quota or `Invocations` for a requests-per-minute one. `EstimatedTPMQuotaUsage` counts completed requests, not the reservation for `max_tokens` that throttling counts, so usage can read below what throttles; the throttle alarm covers that. A quota raised later moves its thresholds at the next apply.
