@@ -86,7 +86,12 @@ run "gateway_invokes_only_application_inference_profiles" {
   }
 
   assert {
-    condition = jsondecode(aws_iam_role_policy.gateway.policy).Statement[2] == {
+    condition     = jsondecode(aws_iam_role_policy.gateway.policy).Statement[2].Resource == "arn:aws:bedrock:*:123456789012:project/default"
+    error_message = "The gateway role should run calls in this account's default project, in any Region a call reaches, and no other project."
+  }
+
+  assert {
+    condition = jsondecode(aws_iam_role_policy.gateway.policy).Statement[3] == {
       Sid      = "DenyOutsideSourceAddresses"
       Effect   = "Deny"
       Action   = "*"

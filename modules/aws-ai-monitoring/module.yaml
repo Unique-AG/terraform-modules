@@ -1,7 +1,7 @@
 name: aws-ai-monitoring
 sources:
   - https://github.com/Unique-AG/terraform-modules/tree/main/modules/aws-ai-monitoring
-version: 1.0.0-rc.2
+version: 1.0.0-rc.3
 changes:
   - kind: fixed
-    description: "The README names the aws-ai-inference release that outputs the profile IDs, `1.0.0-rc.3`; it said that output was still to come."
+    description: "The canary role may invoke the account's default Bedrock project, in any Region, like the models a profile routes to. Amazon Bedrock authorises every call on its project as well as on the profile, and the canary names none, so without it each run is denied."
