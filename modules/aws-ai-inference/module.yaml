@@ -1,7 +1,7 @@
 name: aws-ai-inference
 sources:
   - https://github.com/Unique-AG/terraform-modules/tree/main/modules/aws-ai-inference
-version: 1.0.0-rc.2
+version: 1.0.0-rc.3
 changes:
-  - kind: fixed
-    description: "The input checks match what AWS accepts. invocation_logging.role_arn takes a role under any path IAM accepts, and service_code and quota_code any code Service Quotas accepts. system_profile_id and model_id reject an ARN or an empty string, which failed later."
+  - kind: added
+    description: "The ID of each application inference profile, by Region and profile name (`inference_profile_ids`), which the monitoring module takes as `metric_model_id`."
