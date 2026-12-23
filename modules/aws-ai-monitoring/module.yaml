@@ -4,4 +4,4 @@ sources:
 version: 1.0.0-rc.3
 changes:
   - kind: fixed
-    description: "The canary role may invoke the account's default Bedrock project in each Region it calls. Amazon Bedrock authorises every call on its project as well as on the profile, and the canary names none, so without it each run is denied."
+    description: "The canary role may invoke the account's default Bedrock project, in any Region, like the models a profile routes to. Amazon Bedrock authorises every call on its project as well as on the profile, and the canary names none, so without it each run is denied."

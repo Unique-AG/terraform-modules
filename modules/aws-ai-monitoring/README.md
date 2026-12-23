@@ -16,7 +16,7 @@ Periods in a row leave out periods without data. Amazon Bedrock appears to publi
 
 Every alarm goes to its Region's alert topic, and its description starts with its severity. A Critical alarm also tells the topic when it's back to OK; a Warning notifies only when it fires. Once for the account:
 
-- the **canary's role**, the account's second named invoker of models besides the gateway role. It may invoke only the watched profiles, and the models behind them only through those profiles, and the account's default Bedrock project in each canary Region, which Amazon Bedrock also authorises for every call; write metrics only to its namespace; and write only to the canary log groups;
+- the **canary's role**, the account's second named invoker of models besides the gateway role. It may invoke only the watched profiles, and the models behind them only through those profiles, and the account's default Bedrock project in any Region a profile routes to, which Amazon Bedrock also authorises for every call; write metrics only to its namespace; and write only to the canary log groups;
 - the **dashboard**: for each Region, its alarms, the canary, Amazon Bedrock calls, errors, throttles, latency and tokens per profile, the errors of all calls, each watched quota against its value, Web Search and the MCP gateways;
 - when `slack` is set, the **Slack channel** for every Region's alert topic, through Amazon Q Developer in chat applications, with its role. One policy is both the role's permissions and the channel's guardrail: alarm reads and charts only. Channel members must authorise themselves, and the channel logs errors only.
 

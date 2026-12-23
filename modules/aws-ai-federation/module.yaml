@@ -4,4 +4,4 @@ sources:
 version: 1.0.0-rc.3
 changes:
   - kind: fixed
-    description: "The gateway role may invoke the account's default Bedrock project in each source Region. Amazon Bedrock authorises every call on its project as well as on the model or profile, and a call that names none runs in the default project, so without it the role's calls are denied."
+    description: "The gateway role may invoke the account's default Bedrock project, in any Region, like the models a profile routes to. Amazon Bedrock authorises every call on its project as well as on the model or profile, and a call that names none runs in the default project, so without it the role's calls are denied."

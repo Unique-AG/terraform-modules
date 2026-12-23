@@ -22,12 +22,9 @@ locals {
     "arn:${local.partition}:bedrock:${region}:${local.account_id}:application-inference-profile/*"
   ]
 
-  # Bedrock also authorises every call on its project; a call that names none, as an application
-  # profile's must, runs in the account's default project in the Region it's sent to.
-  default_projects = [
-    for region in var.gateway.source_regions :
-    "arn:${local.partition}:bedrock:${region}:${local.account_id}:project/default"
-  ]
+  # Bedrock also authorises every call on its project; one that names none runs in the account's
+  # default project. Any Region, like the models above, as a profile can route a call elsewhere.
+  default_project = "arn:${local.partition}:bedrock:*:${local.account_id}:project/default"
 
   # A use from outside the installation's addresses is denied, unless an AWS service makes the
   # call on the role's behalf, which carries the service's address.
@@ -109,7 +106,7 @@ resource "aws_iam_role_policy" "gateway" {
         Sid      = "RunInTheDefaultProject"
         Effect   = "Allow"
         Action   = local.invoke_actions
-        Resource = local.default_projects
+        Resource = local.default_project
       },
       local.deny_outside_source_addresses,
     ]

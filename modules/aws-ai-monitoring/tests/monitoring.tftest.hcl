@@ -216,11 +216,8 @@ run "canary_role_invokes_only_the_watched_profiles" {
   }
 
   assert {
-    condition = toset([for statement in jsondecode(aws_iam_role_policy.canary.policy).Statement : statement.Resource if statement.Sid == "RunInTheDefaultProject"][0]) == toset([
-      "arn:aws:bedrock:us-east-1:123456789012:project/default",
-      "arn:aws:bedrock:us-west-2:123456789012:project/default",
-    ])
-    error_message = "The canary should run its calls in this account's default project in each of its Regions, and no other project."
+    condition     = [for statement in jsondecode(aws_iam_role_policy.canary.policy).Statement : statement.Resource if statement.Sid == "RunInTheDefaultProject"][0] == "arn:aws:bedrock:*:123456789012:project/default"
+    error_message = "The canary should run its calls in this account's default project, in any Region a call reaches, and no other project."
   }
 
   assert {
