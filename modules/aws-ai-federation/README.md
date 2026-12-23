@@ -5,7 +5,7 @@ Federation for an installation that runs outside AWS and calls AWS AI services i
 The module creates:
 
 - an IAM OIDC provider for the caller's cluster, with the issuer exactly as the cluster reports it (an AKS issuer ends in a slash);
-- the **gateway role**, which the model gateway (LiteLLM) assumes. It may invoke this account's application inference profiles in the source Regions, and the models behind them only through those profiles;
+- the **gateway role**, which the model gateway (LiteLLM) assumes. It may invoke this account's application inference profiles in the source Regions, and the models behind them only through those profiles. Each call also runs in the account's default Bedrock project in the Region it's sent to, which Amazon Bedrock authorises too, so the role may invoke that project and no other;
 - the **search role**, which the search proxy assumes. It may call only AgentCore Web Search (`bedrock-agentcore:InvokeWebSearch` on the `web-search.v1` tool) in the Regions it's given.
 
 Both roles trust only `sts:AssumeRoleWithWebIdentity` from the cluster's provider, with audience `sts.amazonaws.com`, the exact service account as subject, and `aws:SourceIp` among the installation's egress addresses. Each role's policy also denies every action from outside those addresses, unless an AWS service makes the call on the role's behalf.

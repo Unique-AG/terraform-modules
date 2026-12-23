@@ -63,6 +63,13 @@ resource "aws_iam_role_policy" "canary" {
           }
         },
         {
+          # Bedrock also authorises each call on its project: the default one, as the canary names none.
+          Sid      = "RunInTheDefaultProject"
+          Effect   = "Allow"
+          Action   = "bedrock:InvokeModel"
+          Resource = [for region in keys(local.canary_regions) : "arn:${local.partition}:bedrock:${region}:${local.account_id}:project/default"]
+        },
+        {
           Sid    = "WriteCanaryLogs"
           Effect = "Allow"
           Action = ["logs:CreateLogStream", "logs:PutLogEvents"]

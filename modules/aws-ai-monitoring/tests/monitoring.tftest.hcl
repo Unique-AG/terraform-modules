@@ -216,6 +216,14 @@ run "canary_role_invokes_only_the_watched_profiles" {
   }
 
   assert {
+    condition = toset([for statement in jsondecode(aws_iam_role_policy.canary.policy).Statement : statement.Resource if statement.Sid == "RunInTheDefaultProject"][0]) == toset([
+      "arn:aws:bedrock:us-east-1:123456789012:project/default",
+      "arn:aws:bedrock:us-west-2:123456789012:project/default",
+    ])
+    error_message = "The canary should run its calls in this account's default project in each of its Regions, and no other project."
+  }
+
+  assert {
     condition     = [for statement in jsondecode(aws_iam_role_policy.canary.policy).Statement : statement.Condition.StringEquals["cloudwatch:namespace"] if statement.Sid == "RecordCanaryMetrics"][0] == "AIServices/Canary"
     error_message = "The canary should write metrics only to its namespace."
   }
