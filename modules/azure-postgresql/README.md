@@ -11,6 +11,47 @@ No additional configuration required! Set `metric_alerts = {}` to disable if not
 
 ## 🔄 Migration Guide
 
+### ⚠️ Breaking Change: flex_pg_version Default (v6.0.0)
+
+`flex_pg_version` defaults to `"18"` instead of `"14"`. Azure's standard support for PostgreSQL 14 ends on 31 January 2027; servers still on 14 after that are billed for extended support.
+
+**Impact**:
+
+- `flex_pg_version` set: nothing changes.
+- `flex_pg_version` not set on a server running 14: the plan shows `version = "14" -> "18"` as an in-place update of `azurerm_postgresql_flexible_server`. Applying it runs Azure's [in-place major version upgrade](https://learn.microsoft.com/en-us/azure/postgresql/configure-maintain/concepts-major-version-upgrade), and the server is unavailable while it runs (14 to 17 minutes per server on Unique's production servers).
+
+To stay on 14, set `flex_pg_version = "14"` before upgrading the module.
+
+**Upgrading an existing server to 18**:
+
+1. Check the [prerequisites](https://learn.microsoft.com/en-us/azure/postgresql/configure-maintain/concepts-major-version-upgrade): the server is `Ready`, it has no read replicas, and its extensions and clients support 18. Azure runs a pre-check first and aborts without changing the server if it fails.
+2. Take an on-demand backup and apply it on its own, right before the upgrade, so the restore point is as recent as possible. If the module is already on v6.0.0, first pin `flex_pg_version` to the version the server runs now (for example `"14"`). The plan must show only the backup to add and no change to `azurerm_postgresql_flexible_server`. On-demand backups are not available on Burstable SKUs and expire with the server's backup retention.
+
+   ```hcl
+   resource "azurerm_postgresql_flexible_server_backup" "pre_pg18_upgrade" {
+     name      = "pre-pg18-upgrade"
+     server_id = module.<name>.postgresql_server_id
+   }
+   ```
+
+3. In a maintenance window, set `flex_pg_version = "18"` and apply. The plan must show only the version change.
+4. Drop the backup from the state without deleting it:
+   - Terraform 1.7 or later: replace the resource block with the `removed` block below and apply. The plan must show the backup as no longer managed by Terraform, not destroyed. Keep the `removed` block until that apply has run.
+
+     ```hcl
+     removed {
+       from = azurerm_postgresql_flexible_server_backup.pre_pg18_upgrade
+
+       lifecycle {
+         destroy = false
+       }
+     }
+     ```
+
+   - Older versions: delete the resource block and run `terraform state rm azurerm_postgresql_flexible_server_backup.pre_pg18_upgrade`. The next plan shows no change for the backup.
+
+Restoring the backup creates a new server. Azure's documentation is contradictory about whether a restore from before the upgrade comes back on 14, so test it before you rely on it as a rollback.
+
 ### ⚠️ Breaking Change: self_cmk Default Key Size (v5.0.0)
 
 `self_cmk.key_size` defaults to `4096` and `self_cmk.key_opts` to `["unwrapKey", "wrapKey"]`. Only new servers get the 4096 key.
@@ -72,10 +113,10 @@ Choose one of the following migration strategies:
 ```hcl
 module "postgresql" {
   source = "..."
-  
+
   # Disable all default alerts to maintain previous behavior
   metric_alerts = {}
-  
+
   # ... other configuration
 }
 ```
@@ -84,7 +125,7 @@ module "postgresql" {
 ```hcl
 module "postgresql" {
   source = "..."
-  
+
   # Override default alert settings
   metric_alerts = {
     cpu_alert = {
@@ -100,7 +141,7 @@ module "postgresql" {
     }
     # Memory alert will use defaults if not specified
   }
-  
+
   # ... other configuration
 }
 ```
@@ -109,7 +150,7 @@ module "postgresql" {
 ```hcl
 module "postgresql" {
   source = "..."
-  
+
   # Keep default alerts but add notifications
   metric_alerts = {
     default_cpu_alert = {
@@ -128,9 +169,9 @@ module "postgresql" {
         action_group_id = azurerm_monitor_action_group.example.id
       }]
     }
-    
+
     default_memory_alert = {
-      name        = "PostgreSQL High Memory Usage"  
+      name        = "PostgreSQL High Memory Usage"
       description = "Alert when memory usage is above 90% for more than 1 hour"
       severity    = 1
       frequency   = "PT15M"
@@ -146,7 +187,7 @@ module "postgresql" {
       }]
     }
   }
-  
+
   # ... other configuration
 }
 ```
@@ -358,7 +399,7 @@ No modules.
 | <a name="input_databases"></a> [databases](#input\_databases) | Map of databases and its properties | <pre>map(<br/>    object({<br/>      name            = string<br/>      collation       = optional(string, null)<br/>      charset         = optional(string, null)<br/>      lifecycle       = optional(bool, false)<br/>      prevent_destroy = optional(bool, true)<br/>    })<br/>  )</pre> | `{}` | no |
 | <a name="input_delegated_subnet_id"></a> [delegated\_subnet\_id](#input\_delegated\_subnet\_id) | The ID of the delegated subnet. | `string` | `null` | no |
 | <a name="input_flex_pg_backup_retention_days"></a> [flex\_pg\_backup\_retention\_days](#input\_flex\_pg\_backup\_retention\_days) | The number of days to retain backups for the PostgreSQL server. | `number` | `14` | no |
-| <a name="input_flex_pg_version"></a> [flex\_pg\_version](#input\_flex\_pg\_version) | The version of the PostgreSQL server. | `string` | `"14"` | no |
+| <a name="input_flex_pg_version"></a> [flex\_pg\_version](#input\_flex\_pg\_version) | The version of the PostgreSQL server. | `string` | `"18"` | no |
 | <a name="input_flex_sku"></a> [flex\_sku](#input\_flex\_sku) | The SKU for the PostgreSQL server. | `string` | `"GP_Standard_D2ds_v5"` | no |
 | <a name="input_flex_storage_mb"></a> [flex\_storage\_mb](#input\_flex\_storage\_mb) | The storage size in MB for the PostgreSQL server. | `number` | `32768` | no |
 | <a name="input_high_availability"></a> [high\_availability](#input\_high\_availability) | High availability configuration. Set to null to disable entirely. | <pre>object({<br/>    mode                      = optional(string, "ZoneRedundant")<br/>    standby_availability_zone = optional(string, null)<br/>  })</pre> | `{}` | no |
