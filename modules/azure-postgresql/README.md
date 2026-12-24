@@ -25,7 +25,7 @@ To stay on 14, set `flex_pg_version = "14"` before upgrading the module.
 **Upgrading an existing server to 18**:
 
 1. Check the [prerequisites](https://learn.microsoft.com/en-us/azure/postgresql/configure-maintain/concepts-major-version-upgrade): the server is `Ready`, it has no read replicas, and its extensions and clients support 18. Azure runs a pre-check first and aborts without changing the server if it fails.
-2. Take an on-demand backup and apply it on its own, right before the upgrade, so the restore point is as recent as possible. If the module is already on v6.0.0, set `flex_pg_version = "14"` first. The plan must show only the backup to add and no change to `azurerm_postgresql_flexible_server`. On-demand backups are not available on Burstable SKUs and expire with the server's backup retention.
+2. Take an on-demand backup and apply it on its own, right before the upgrade, so the restore point is as recent as possible. If the module is already on v6.0.0, first pin `flex_pg_version` to the version the server runs now (for example `"14"`). The plan must show only the backup to add and no change to `azurerm_postgresql_flexible_server`. On-demand backups are not available on Burstable SKUs and expire with the server's backup retention.
 
    ```hcl
    resource "azurerm_postgresql_flexible_server_backup" "pre_pg18_upgrade" {
