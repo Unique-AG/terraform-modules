@@ -110,10 +110,10 @@ Choose one of the following migration strategies:
 ```hcl
 module "postgresql" {
   source = "..."
-  
+
   # Disable all default alerts to maintain previous behavior
   metric_alerts = {}
-  
+
   # ... other configuration
 }
 ```
@@ -122,7 +122,7 @@ module "postgresql" {
 ```hcl
 module "postgresql" {
   source = "..."
-  
+
   # Override default alert settings
   metric_alerts = {
     cpu_alert = {
@@ -138,7 +138,7 @@ module "postgresql" {
     }
     # Memory alert will use defaults if not specified
   }
-  
+
   # ... other configuration
 }
 ```
@@ -147,7 +147,7 @@ module "postgresql" {
 ```hcl
 module "postgresql" {
   source = "..."
-  
+
   # Keep default alerts but add notifications
   metric_alerts = {
     default_cpu_alert = {
@@ -166,9 +166,9 @@ module "postgresql" {
         action_group_id = azurerm_monitor_action_group.example.id
       }]
     }
-    
+
     default_memory_alert = {
-      name        = "PostgreSQL High Memory Usage"  
+      name        = "PostgreSQL High Memory Usage"
       description = "Alert when memory usage is above 90% for more than 1 hour"
       severity    = 1
       frequency   = "PT15M"
@@ -184,7 +184,7 @@ module "postgresql" {
       }]
     }
   }
-  
+
   # ... other configuration
 }
 ```
