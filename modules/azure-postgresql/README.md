@@ -25,7 +25,7 @@ To stay on 14, set `flex_pg_version = "14"` before upgrading the module.
 **Upgrading an existing server to 18**:
 
 1. Check the [prerequisites](https://learn.microsoft.com/en-us/azure/postgresql/configure-maintain/concepts-major-version-upgrade): the server is `Ready`, it has no read replicas, and its extensions and clients support 18. Azure runs a pre-check first and aborts without changing the server if it fails.
-2. Take an on-demand backup and apply it on its own, right before the upgrade, so the restore point is as recent as possible. On-demand backups are not available on Burstable SKUs and expire with the server's backup retention.
+2. Take an on-demand backup and apply it on its own, right before the upgrade, so the restore point is as recent as possible. If the module is already on v6.0.0, set `flex_pg_version = "14"` first. The plan must show only the backup to add and no change to `azurerm_postgresql_flexible_server`. On-demand backups are not available on Burstable SKUs and expire with the server's backup retention.
 
    ```hcl
    resource "azurerm_postgresql_flexible_server_backup" "pre_pg18_upgrade" {
@@ -35,17 +35,20 @@ To stay on 14, set `flex_pg_version = "14"` before upgrading the module.
    ```
 
 3. In a maintenance window, set `flex_pg_version = "18"` and apply. The plan must show only the version change.
-4. Replace the `azurerm_postgresql_flexible_server_backup` resource block with the `removed` block below, which drops the backup from the state without deleting it. `removed` blocks need Terraform 1.7; on older versions delete the resource block and run `terraform state rm azurerm_postgresql_flexible_server_backup.pre_pg18_upgrade` instead. Apply: the plan must show the backup as no longer managed by Terraform, not destroyed. Keep the `removed` block until that apply has run.
+4. Drop the backup from the state without deleting it:
+   - Terraform 1.7 or later: replace the resource block with the `removed` block below and apply. The plan must show the backup as no longer managed by Terraform, not destroyed. Keep the `removed` block until that apply has run.
 
-   ```hcl
-   removed {
-     from = azurerm_postgresql_flexible_server_backup.pre_pg18_upgrade
+     ```hcl
+     removed {
+       from = azurerm_postgresql_flexible_server_backup.pre_pg18_upgrade
 
-     lifecycle {
-       destroy = false
+       lifecycle {
+         destroy = false
+       }
      }
-   }
-   ```
+     ```
+
+   - Older versions: delete the resource block and run `terraform state rm azurerm_postgresql_flexible_server_backup.pre_pg18_upgrade`. The next plan shows no change for the backup.
 
 Restoring the backup creates a new server. Azure's documentation is contradictory about whether a restore from before the upgrade comes back on 14, so test it before you rely on it as a rollback.
 
