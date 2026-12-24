@@ -35,7 +35,7 @@ To stay on 14, set `flex_pg_version = "14"` before upgrading the module.
    ```
 
 3. In a maintenance window, set `flex_pg_version = "18"` and apply. The plan must show only the version change.
-4. Drop the backup from the state without deleting it:
+4. Drop the backup from the state without deleting it. `removed` blocks need Terraform 1.7; on older versions delete the resource from the configuration and run `terraform state rm azurerm_postgresql_flexible_server_backup.pre_pg18_upgrade` instead.
 
    ```hcl
    removed {
