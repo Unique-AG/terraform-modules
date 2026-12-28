@@ -259,3 +259,29 @@ resource "azurerm_key_vault_secret" "activity_records_fingerprint_secret" {
   expiration_date = "2099-12-31T23:59:59Z"
 }
 
+# ---
+# @description Encryption keys for the messaging app (e.g. Slack) credentials companies connect
+# @length 32 byte hex
+# @type random_bytes#hex
+# @note Rotate by adding a version, see var.native_connector_encryption_key_versions
+# ---
+locals {
+  native_connector_encryption_key_versions = toset([for v in var.native_connector_encryption_key_versions : tostring(v)])
+}
+
+resource "random_bytes" "native_connector_encryption_key" {
+  for_each = local.native_connector_encryption_key_versions
+  length   = 32
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+resource "azurerm_key_vault_secret" "native_connector_encryption_key" {
+  for_each        = local.native_connector_encryption_key_versions
+  name            = "native-connector-encryption-key-${each.key}"
+  value           = random_bytes.native_connector_encryption_key[each.key].hex
+  content_type    = "text/hex"
+  key_vault_id    = var.kv_id_sensitive
+  expiration_date = "2099-12-31T23:59:59Z"
+}
