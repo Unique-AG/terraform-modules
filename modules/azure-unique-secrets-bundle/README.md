@@ -110,6 +110,10 @@ No modules.
 
 ## Upgrading
 
+### `5.1.0`
+
+Do not go back below `5.1.0` once a company has connected a messaging app. Older versions do not know `native_connector_encryption_key_versions`, so Terraform would destroy the key despite `prevent_destroy`, and the stored credentials could no longer be read. To stop using the feature, stay on this version and leave the key in place.
+
 ### ~> `2.0.0`
 
 Module was not used by anyone except a test tenant. Sticking to semver, we mark it as breaking change.
