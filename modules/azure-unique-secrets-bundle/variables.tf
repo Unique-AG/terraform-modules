@@ -92,3 +92,19 @@ variable "activity_records_keys" {
     error_message = "Versions must be non-negative integers."
   }
 }
+
+variable "native_connector_encryption_key_versions" {
+  description = <<-EOT
+    Versions of the key that encrypts the messaging app credentials (e.g. Slack bot tokens) companies connect in the admin app. Each version is a secret in `kv_id_sensitive` (32 random bytes, hex), e.g. `native-connector-encryption-key-0`.
+
+    Rotate by appending a new version, then point `NATIVE_CONNECTOR_ENCRYPTION_KEY` to it and `NATIVE_CONNECTOR_PREVIOUS_ENCRYPTION_KEY` to the version before. The generated keys have `prevent_destroy`, so removing a version fails on purpose. Set to `[]` before the first apply to not create the key.
+  EOT
+  type        = set(number)
+  default     = [0]
+  nullable    = false
+
+  validation {
+    condition     = alltrue([for v in var.native_connector_encryption_key_versions : v >= 0 && floor(v) == v])
+    error_message = "Versions must be non-negative integers."
+  }
+}
