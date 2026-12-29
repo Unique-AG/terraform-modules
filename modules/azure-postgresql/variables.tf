@@ -28,7 +28,7 @@ variable "location" {
 variable "flex_pg_version" {
   description = "The version of the PostgreSQL server."
   type        = string
-  default     = "14"
+  default     = "18"
   validation {
     condition     = length(var.flex_pg_version) > 0
     error_message = "PostgreSQL version must not be empty."
